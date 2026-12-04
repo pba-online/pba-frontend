@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import api from '../../api/client'
 import PageHeader from '../../components/PageHeader'
+import TeamEditorModal from '../../components/TeamEditorModal'
 import { unwrapList } from '../../utils/helpers'
 
 function groupByDivision(teams) {
@@ -25,6 +26,7 @@ export default function AdminHomecourt() {
   const [teams, setTeams] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
+  const [editingTeam, setEditingTeam] = useState(null)
 
   useEffect(() => {
     api
@@ -91,12 +93,35 @@ export default function AdminHomecourt() {
                     <Row label="Team Owner" value={t.owner_name} />
                     <Row label="Company" value={t.company} />
                   </dl>
+                  <button type="button" className="btn btn-ghost btn-sm" onClick={() => setEditingTeam(t)} style={{ marginTop: '1rem' }}>
+                    Edit
+                  </button>
                 </div>
               ))}
             </div>
           </div>
         ))
       )}
+      {editingTeam ? (
+        <TeamEditorModal
+          team={editingTeam}
+          onClose={() => setEditingTeam(null)}
+          onSaved={(updated) => {
+            setTeams((current) => current.map((team) => team.id === updated.id ? {
+              ...team,
+              team_name: updated.name,
+              division_id: updated.division_id,
+              division_name: updated.division_name,
+              homecourt: updated.arena,
+              capacity: updated.capacity,
+              city: updated.city,
+              owner_name: updated.owner_name,
+              company: updated.company,
+            } : team))
+            setEditingTeam(null)
+          }}
+        />
+      ) : null}
     </div>
   )
 }

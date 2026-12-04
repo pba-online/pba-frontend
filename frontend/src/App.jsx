@@ -8,6 +8,7 @@ import AdminDashboard from './pages/admin/Dashboard'
 import AdminTeams from './pages/admin/Teams'
 import AdminRoster from './pages/admin/Roster'
 import AdminHomecourt from './pages/admin/Homecourt'
+import AdminSchedule from './pages/admin/Schedule'
 import AdminSeasons from './pages/admin/Seasons'
 import AdminContracts from './pages/admin/Contracts'
 import AdminTransactions from './pages/admin/Transactions'
@@ -34,6 +35,7 @@ import TeamAwards from './pages/team/Awards'
 
 import FansDashboard from './pages/fans/Dashboard'
 import FansRoster from './pages/fans/Roster'
+import FansSchedule from './pages/fans/Schedule'
 import FansTransactions from './pages/fans/Transactions'
 import FansStandings from './pages/fans/Standings'
 import FansPlayoffs from './pages/fans/Playoffs'
@@ -49,6 +51,7 @@ export default function App() {
         <Route path="teams" element={<AdminTeams />} />
         <Route path="roster" element={<AdminRoster />} />
         <Route path="homecourt" element={<AdminHomecourt />} />
+        <Route path="schedule" element={<AdminSchedule />} />
         <Route path="seasons" element={<AdminSeasons />} />
         <Route path="contracts" element={<AdminContracts />} />
         <Route path="transactions" element={<AdminTransactions />} />
@@ -79,6 +82,7 @@ export default function App() {
       <Route path="/fans" element={<FanLayout />}>
         <Route index element={<FansDashboard />} />
         <Route path="roster" element={<FansRoster />} />
+        <Route path="schedule" element={<FansSchedule />} />
         <Route path="transactions" element={<FansTransactions />} />
         <Route path="standings" element={<FansStandings />} />
         <Route path="playoffs" element={<FansPlayoffs />} />

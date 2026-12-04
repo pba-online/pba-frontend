@@ -6,6 +6,7 @@ const LINKS = [
   { to: '/admin/teams', label: 'Teams' },
   { to: '/admin/roster', label: 'Roster' },
   { to: '/admin/homecourt', label: 'Homecourt' },
+  { to: '/admin/schedule', label: 'Schedule' },
    { to: '/admin/seasons', label: 'Seasons' },
   { to: '/admin/contracts', label: 'Contracts' },
   { to: '/admin/transactions', label: 'Transactions' },

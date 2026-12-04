@@ -2,7 +2,9 @@ import { useState } from 'react'
 import api from '../api/client'
 import {
   RATING_KEYS,
+  PLAYER_TYPES,
   formatMoney,
+  generateAutoAttributes,
   getRatingValue,
   playerPhoto,
 } from '../utils/helpers'
@@ -27,6 +29,8 @@ export default function PlayerCardModal({
   const [error, setError] = useState('')
   const [detailsError, setDetailsError] = useState('')
   const [success, setSuccess] = useState('')
+  const [targetOverall, setTargetOverall] = useState(() => getPlayerRatings(player).overall)
+  const [autoPreview, setAutoPreview] = useState(null)
 
   if (!player) return null
 
@@ -68,6 +72,7 @@ export default function PlayerCardModal({
         height_inches: heightInches,
         weight_lbs: details.weight_lbs === '' ? null : Number(details.weight_lbs),
         position: [details.position, details.secondary_position].filter(Boolean).join('/') || null,
+        player_types: details.player_types,
         jersey_number: details.jersey_number === '' ? null : Number(details.jersey_number),
       })
       setSavedDetails(getPlayerDetails(data.player))
@@ -88,7 +93,7 @@ export default function PlayerCardModal({
     setDetailsError('')
   }
 
-  async function handleSave() {
+  async function handleSave(ratingsToSave = ratings) {
     if (!seasonId) {
       setError('Select a season before editing ratings.')
       return
@@ -99,12 +104,14 @@ export default function PlayerCardModal({
     setSuccess('')
     try {
       const { data } = await api.put(`/players/${player.id}/ratings`, {
-        ...ratings,
+        ...ratingsToSave,
         season_id: seasonId,
       })
       onSaved?.(data.ratings, data.season_id)
       setSavedRatings(data.ratings)
       setRatings(data.ratings)
+      setTargetOverall(data.ratings.overall)
+      setAutoPreview(null)
       setEditing(false)
       setSuccess('Ratings saved')
     } catch (err) {
@@ -216,6 +223,30 @@ export default function PlayerCardModal({
                 Jersey number
                 <input type="number" min="0" max="99" value={details.jersey_number} onChange={(event) => setDetails({ ...details, jersey_number: event.target.value })} />
               </label>
+              <label>
+                Player types (up to 6)
+                <select
+                  multiple
+                  value={details.player_types}
+                  onChange={(event) => {
+                    const selectedTypes = Array.from(event.target.selectedOptions, (option) => option.value)
+                    if (selectedTypes.length <= 6) {
+                      setDetails({ ...details, player_types: selectedTypes })
+                    }
+                  }}
+                >
+                  {PLAYER_TYPES.map((type) => (
+                    <option
+                      key={type}
+                      value={type}
+                      disabled={details.player_types.length >= 6 && !details.player_types.includes(type)}
+                    >
+                      {type}
+                    </option>
+                  ))}
+                </select>
+                <small>{details.player_types.length}/6 selected. Use Ctrl/Cmd to select multiple types.</small>
+              </label>
             </div>
             <div className="player-details-actions">
               <button type="button" className="btn btn-ghost btn-sm" onClick={cancelDetailsEdit} disabled={detailsSaving}>Cancel</button>
@@ -256,26 +287,13 @@ export default function PlayerCardModal({
                 </div>
               )
             })}
-              {editable && editing ? (
-              <div className="attr-row">
-                <span>Overall</span>
-                <div className="attr-bar">
-                  <span style={{ width: `${Math.min(100, Math.max(0, ratings.overall || 0))}%` }} />
-                </div>
-                <input
-                  type="number"
-                  min={0}
-                  max={100}
-                  value={ratings.overall || 0}
-                  onChange={(e) =>
-                    setRatings((prev) => ({
-                      ...prev,
-                      overall: Number(e.target.value),
-                    }))
-                  }
-                />
+            <div className="attr-row">
+              <span>Overall rating (attribute average)</span>
+              <div className="attr-bar">
+                <span style={{ width: `${Math.min(100, Math.max(0, ratings.overall || 0))}%` }} />
               </div>
-            ) : null}
+              <strong>{ratings.overall || 0}</strong>
+            </div>
           </div>
         </div>
 
@@ -283,10 +301,35 @@ export default function PlayerCardModal({
           <div className="modal-actions">
             {editing ? (
               <>
+                <label className="auto-rating-target">
+                  Auto target
+                  <input
+                    type="number"
+                    min="0"
+                    max="100"
+                    value={targetOverall}
+                    onChange={(event) => setTargetOverall(Number(event.target.value))}
+                  />
+                </label>
+                <button
+                  type="button"
+                  className="btn btn-ghost"
+                  onClick={() => {
+                    setError('')
+                    setAutoPreview(generateAutoAttributes(
+                      [details.position, details.secondary_position].filter(Boolean).join('/'),
+                      details.player_types,
+                      targetOverall
+                    ))
+                  }}
+                  disabled={saving}
+                >
+                  Auto Edit Attributes
+                </button>
                 <button type="button" className="btn btn-ghost" onClick={cancelEdit} disabled={saving}>
                   Cancel
                 </button>
-                <button type="button" className="btn btn-primary" onClick={handleSave} disabled={saving}>
+                <button type="button" className="btn btn-primary" onClick={() => handleSave()} disabled={saving}>
                   {saving ? 'Saving…' : 'Save ratings'}
                 </button>
               </>
@@ -300,6 +343,27 @@ export default function PlayerCardModal({
                 </button>
               </>
             )}
+          </div>
+        ) : null}
+        {autoPreview ? (
+          <div className="auto-rating-preview" role="dialog" aria-modal="true" aria-label="Review generated attributes">
+            <h3>Review auto-generated attributes</h3>
+            <p>These values target an overall rating of {autoPreview.overall}. Confirm to save them.</p>
+            <div className="auto-rating-preview-grid">
+              {RATING_KEYS.filter(({ key }) => key !== 'overall').map(({ key, label }) => (
+                <div key={key}>
+                  <span>{label}</span>
+                  <strong>{ratings[key] ?? 0} → {autoPreview[key]}</strong>
+                </div>
+              ))}
+              <div><span>Overall</span><strong>{ratings.overall ?? 0} → {autoPreview.overall}</strong></div>
+            </div>
+            <div className="modal-actions">
+              <button type="button" className="btn btn-ghost" onClick={() => setAutoPreview(null)} disabled={saving}>Cancel</button>
+              <button type="button" className="btn btn-primary" onClick={() => handleSave(autoPreview)} disabled={saving}>
+                {saving ? 'Saving…' : 'Confirm and save'}
+              </button>
+            </div>
           </div>
         ) : null}
       </div>
@@ -326,6 +390,7 @@ function getPlayerDetails(player) {
     position,
     secondary_position: secondaryPosition,
     jersey_number: player?.jersey_number ?? '',
+    player_types: Array.isArray(player?.player_types) ? player.player_types : [],
   }
 }
 

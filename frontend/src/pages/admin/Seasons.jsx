@@ -3,7 +3,7 @@ import api from '../../api/client'
 import PageHeader from '../../components/PageHeader'
 import { unwrapList } from '../../utils/helpers'
 
-const emptyForm = { season_year: '', conference_id: '', is_current: false }
+const emptyForm = { season_year: '', conference_id: '', is_current: false, start_date: '', end_date: '' }
 
 export default function AdminSeasons() {
   const [seasons, setSeasons] = useState([])
@@ -14,6 +14,9 @@ export default function AdminSeasons() {
   const [updatingSeasonId, setUpdatingSeasonId] = useState(null)
   const [error, setError] = useState('')
   const [success, setSuccess] = useState('')
+  const [editingSeason, setEditingSeason] = useState(null)
+  const [editForm, setEditForm] = useState(null)
+  const [savingEdit, setSavingEdit] = useState(false)
 
   async function load() {
     setLoading(true)
@@ -76,6 +79,51 @@ export default function AdminSeasons() {
     }
   }
 
+  function selectConference(conferenceId, setter, previous) {
+    const conference = conferences.find((item) => item.id === Number(conferenceId))
+    setter({
+      ...previous,
+      conference_id: conferenceId,
+      start_date: conference?.start_date || '',
+      end_date: conference?.end_date || '',
+    })
+  }
+
+  function openSeasonEditor(season) {
+    setEditingSeason(season)
+    setEditForm({
+      season_year: season.season_year || '',
+      conference_id: String(season.conference_id || ''),
+      start_date: season.conference?.start_date || '',
+      end_date: season.conference?.end_date || '',
+    })
+    setError('')
+  }
+
+  async function handleSeasonUpdate(event) {
+    event.preventDefault()
+    if (!editingSeason || !editForm) return
+    const conference = conferences.find((item) => item.id === Number(editForm.conference_id))
+    setSavingEdit(true)
+    setError('')
+    setSuccess('')
+    try {
+      await api.put(`/seasons/${editingSeason.id}`, {
+        ...editForm,
+        conference_id: Number(editForm.conference_id),
+        conference_season: `${conference?.name || ''} ${editForm.season_year}`.trim(),
+      })
+      setEditingSeason(null)
+      setEditForm(null)
+      setSuccess('Season and conference dates updated.')
+      await load()
+    } catch (requestError) {
+      setError(requestError.response?.data?.message || 'Unable to update season.')
+    } finally {
+      setSavingEdit(false)
+    }
+  }
+
   return (
     <div>
       <PageHeader title="Seasons" subtitle="Manage league seasons and conference type." />
@@ -101,7 +149,7 @@ export default function AdminSeasons() {
               <select
                 id="conference-type"
                 value={form.conference_id}
-                onChange={(e) => setForm({ ...form, conference_id: e.target.value })}
+                onChange={(e) => selectConference(e.target.value, setForm, form)}
                 required
               >
                 <option value="">Select</option>
@@ -111,6 +159,25 @@ export default function AdminSeasons() {
                   </option>
                 ))}
               </select>
+            </div>
+            <div className="form-field" style={{ minWidth: 170, marginBottom: 0 }}>
+              <label htmlFor="conference-start-date">Conference start</label>
+              <input
+                id="conference-start-date"
+                type="date"
+                value={form.start_date}
+                onChange={(e) => setForm({ ...form, start_date: e.target.value })}
+              />
+            </div>
+            <div className="form-field" style={{ minWidth: 170, marginBottom: 0 }}>
+              <label htmlFor="conference-end-date">Conference end</label>
+              <input
+                id="conference-end-date"
+                type="date"
+                min={form.start_date || undefined}
+                value={form.end_date}
+                onChange={(e) => setForm({ ...form, end_date: e.target.value })}
+              />
             </div>
             <div className="form-field" style={{ marginBottom: 0, display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
               <input
@@ -141,7 +208,10 @@ export default function AdminSeasons() {
                   <th>Conference season</th>
                   <th>Season year</th>
                   <th>Conference</th>
+                  <th>Start date</th>
+                  <th>End date</th>
                   <th>Current</th>
+                  <th>Actions</th>
                 </tr>
               </thead>
               <tbody>
@@ -150,6 +220,8 @@ export default function AdminSeasons() {
                     <td>{s.conference_season}</td>
                     <td>{s.season_year}</td>
                     <td>{conferences.find((conference) => conference.id === s.conference_id)?.name || '—'}</td>
+                    <td>{s.conference?.start_date || '—'}</td>
+                    <td>{s.conference?.end_date || '—'}</td>
                     <td>
                       <input
                         type="checkbox"
@@ -159,6 +231,11 @@ export default function AdminSeasons() {
                         onChange={(event) => handleCurrentChange(s, event.target.checked)}
                       />
                     </td>
+                    <td>
+                      <button type="button" className="btn btn-ghost btn-sm" onClick={() => openSeasonEditor(s)}>
+                        Edit
+                      </button>
+                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -166,6 +243,79 @@ export default function AdminSeasons() {
           </div>
         )}
       </div>
+      {editingSeason && editForm ? (
+        <div
+          className="modal-backdrop"
+          onClick={(event) => {
+            if (event.target === event.currentTarget && !savingEdit) {
+              setEditingSeason(null)
+              setEditForm(null)
+            }
+          }}
+          role="presentation"
+        >
+          <section
+            className="team-editor-modal panel"
+            role="dialog"
+            aria-modal="true"
+            aria-label={`Edit ${editingSeason.season_year}`}
+            onClick={(event) => event.stopPropagation()}
+          >
+            <h2>Edit Season</h2>
+            {error ? <div className="error-banner">{error}</div> : null}
+            <form onSubmit={handleSeasonUpdate}>
+              <div className="team-editor-grid">
+                <label>
+                  Season year
+                  <input
+                    value={editForm.season_year}
+                    onChange={(event) => setEditForm({ ...editForm, season_year: event.target.value })}
+                    maxLength="20"
+                    required
+                  />
+                </label>
+                <label>
+                  Conference
+                  <select
+                    value={editForm.conference_id}
+                    onChange={(event) => selectConference(event.target.value, setEditForm, editForm)}
+                    required
+                  >
+                    <option value="">Select</option>
+                    {conferences.map((conference) => (
+                      <option key={conference.id} value={conference.id}>{conference.name}</option>
+                    ))}
+                  </select>
+                </label>
+                <label>
+                  Conference start
+                  <input
+                    type="date"
+                    value={editForm.start_date}
+                    onChange={(event) => setEditForm({ ...editForm, start_date: event.target.value })}
+                  />
+                </label>
+                <label>
+                  Conference end
+                  <input
+                    type="date"
+                    min={editForm.start_date || undefined}
+                    value={editForm.end_date}
+                    onChange={(event) => setEditForm({ ...editForm, end_date: event.target.value })}
+                  />
+                </label>
+              </div>
+              <p className="muted">Conference dates are shared by every season linked to this conference.</p>
+              <div className="modal-actions">
+                <button type="button" className="btn btn-ghost" onClick={() => { setEditingSeason(null); setEditForm(null) }} disabled={savingEdit}>Cancel</button>
+                <button type="submit" className="btn btn-primary" disabled={savingEdit}>
+                  {savingEdit ? 'Saving…' : 'Save changes'}
+                </button>
+              </div>
+            </form>
+          </section>
+        </div>
+      ) : null}
     </div>
   )
 }

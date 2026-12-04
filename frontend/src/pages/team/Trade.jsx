@@ -250,12 +250,13 @@ export default function TeamTrade() {
         netSalary: incomingSalary - outgoingSalary,
         rosterAfter,
         reasons: [],
+        warnings: [],
       }
       if (payrollAfter > Number(salaryRules?.hard_cap)) {
-        summary[teamId].reasons.push('Exceeds hard cap')
+        summary[teamId].warnings.push('Exceeds hard cap')
       }
       if (rosterAfter < Number(salaryRules?.roster_min) || rosterAfter > Number(salaryRules?.roster_max)) {
-        summary[teamId].reasons.push(`Roster must be ${salaryRules?.roster_min}–${salaryRules?.roster_max} players`)
+        summary[teamId].warnings.push(`Roster must be ${salaryRules?.roster_min}–${salaryRules?.roster_max} players`)
       }
       if (!(outgoingByTeam[teamId]?.count > 0)) {
         summary[teamId].reasons.push('Add at least one trade item')
@@ -267,13 +268,23 @@ export default function TeamTrade() {
   const tradeReasons = useMemo(() => {
     const reasons = []
     if (teamIds.length < 2) reasons.push('Select at least one partner team.')
-    if (teamIds.length > 1 && !salaryMatched) {
-      reasons.push(`Salaries not matched: difference is ${formatMoney(salaryDifference)}. Maximum allowed is ${formatMoney(allowedDifference ?? 0)}.`)
-    }
     teamIds.forEach((id) => {
       (summaryByTeam[id]?.reasons || []).forEach((reason) => reasons.push(`${teamById[id]?.name || 'Team'}: ${reason}.`))
     })
     return [...new Set(reasons)]
+  }, [teamIds, summaryByTeam, teamById])
+
+  const tradeWarnings = useMemo(() => {
+    const warnings = []
+    if (teamIds.length > 1 && !salaryMatched) {
+      warnings.push(`Salaries not matched: difference is ${formatMoney(salaryDifference)}. Maximum allowed is ${formatMoney(allowedDifference ?? 0)}.`)
+    }
+    teamIds.forEach((id) => {
+      (summaryByTeam[id]?.warnings || []).forEach((warning) => {
+        warnings.push(`${teamById[id]?.name || 'Team'}: ${warning}.`)
+      })
+    })
+    return [...new Set(warnings)]
   }, [teamIds, salaryMatched, salaryDifference, allowedDifference, summaryByTeam, teamById])
 
   const tradeValid = teamIds.length >= 2 &&
@@ -650,9 +661,7 @@ export default function TeamTrade() {
     const team = teamById[teamId]
     const summary = summaryByTeam[teamId]
     const valid = teamIds.length > 1 && tradeReasons.length === 0
-    const reason = summary?.reasons?.[0] || (!salaryMatched && teamIds.length > 1
-      ? `Salaries not matched: difference is ${formatMoney(salaryDifference)}. Maximum allowed is ${formatMoney(allowedDifference ?? 0)}.`
-      : 'Add trade items to every team.')
+    const reason = summary?.reasons?.[0] || 'Add trade items to every team.'
 
     return (
       <section className="trade-summary-card" key={`summary-${index}`}>
@@ -667,8 +676,9 @@ export default function TeamTrade() {
           </dl>
         </div>
         <div className={`trade-validity ${valid ? 'valid' : 'invalid'}`}>
-          <strong>{valid ? 'VALID TRADE' : 'INVALID TRADE'}</strong>
+          <strong>{valid ? 'READY TO PROPOSE' : 'INVALID TRADE'}</strong>
           {!valid ? <small>{reason}</small> : null}
+          {valid && summary?.warnings?.length ? <small>{summary.warnings.join('. ')}. Admin review required.</small> : null}
         </div>
       </section>
     )
@@ -766,7 +776,7 @@ export default function TeamTrade() {
           </div>
 
           <p className="trade-overall-reason">
-            {tradeValid ? 'All trade checks passed.' : tradeReasons[0] || 'Select a partner team and add trade items.'}
+            {tradeWarnings.length ? `Admin will review these warnings: ${tradeWarnings.join(' ')}` : tradeValid ? 'Trade is ready to propose.' : tradeReasons[0] || 'Select a partner team and add trade items.'}
           </p>
           <footer className="trade-propose-bar">
             <span>Trade proposals stay pending until every participating team accepts.</span>

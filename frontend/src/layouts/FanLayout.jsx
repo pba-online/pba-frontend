@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom'
 const LINKS = [
   { to: '/fans', end: true, label: 'Dashboard' },
   { to: '/fans/roster', label: 'Roster / Coach' },
+  { to: '/fans/schedule', label: 'Schedule' },
   { to: '/fans/transactions', label: 'Transactions' },
   { to: '/fans/standings', label: 'Standings' },
   { to: '/fans/playoffs', label: 'Playoffs' },

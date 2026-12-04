@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import api from '../../api/client'
 import PageHeader from '../../components/PageHeader'
+import TeamEditorModal from '../../components/TeamEditorModal'
 import { unwrapList } from '../../utils/helpers'
 
 const emptyForm = { name: '', abbreviation: '', city: '', division_id: '' }
@@ -31,6 +32,7 @@ export default function AdminTeams() {
   const [error, setError] = useState('')
   const [success, setSuccess] = useState('')
   const [showAddModal, setShowAddModal] = useState(false)
+  const [editingTeam, setEditingTeam] = useState(null)
 
   async function load() {
     setLoading(true)
@@ -143,6 +145,9 @@ export default function AdminTeams() {
                       {t.abbreviation || t.abbr || '—'}
                       {t.city ? ` · ${t.city}` : ''}
                     </div>
+                    <button type="button" className="btn btn-ghost btn-sm" onClick={() => setEditingTeam(t)} style={{ marginTop: '0.75rem' }}>
+                      Edit
+                    </button>
                   </div>
                 ))}
               </div>
@@ -236,6 +241,17 @@ export default function AdminTeams() {
             </form>
           </div>
         </div>
+      ) : null}
+      {editingTeam ? (
+        <TeamEditorModal
+          team={editingTeam}
+          onClose={() => setEditingTeam(null)}
+          onSaved={(updated) => {
+            setTeams((current) => current.map((team) => team.id === updated.id ? { ...team, ...updated } : team))
+            setEditingTeam(null)
+            setSuccess('Team information updated.')
+          }}
+        />
       ) : null}
     </div>
   )
