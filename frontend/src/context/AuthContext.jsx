@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useMemo, useState } from 'react'
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
 import api from '../api/client'
 
 const AuthContext = createContext(null)
@@ -15,6 +15,28 @@ function readStoredUser() {
 export function AuthProvider({ children }) {
   const [token, setToken] = useState(() => localStorage.getItem('token'))
   const [user, setUser] = useState(readStoredUser)
+
+  useEffect(() => {
+    if (!token) return
+    let active = true
+    api
+      .get('/me')
+      .then(({ data }) => {
+        if (!active) return
+        localStorage.setItem('user', JSON.stringify(data.user))
+        setUser(data.user)
+      })
+      .catch((error) => {
+        if (!active || error.response?.status !== 401) return
+        localStorage.removeItem('token')
+        localStorage.removeItem('user')
+        setToken(null)
+        setUser(null)
+      })
+    return () => {
+      active = false
+    }
+  }, [token])
 
   const login = useCallback(async (email, password) => {
     const { data } = await api.post('/login', { email, password })

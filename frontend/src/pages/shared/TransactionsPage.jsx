@@ -8,6 +8,7 @@ export default function TransactionsPage({
   title = 'Transactions',
   highlightTeamId = null,
   isAdmin = false,
+  teamReviewTeamId = null,
 }) {
   const [conferenceId, setConferenceId] = useState('')
   const [rows, setRows] = useState([])
@@ -17,6 +18,9 @@ export default function TransactionsPage({
   const [pendingLoading, setPendingLoading] = useState(isAdmin)
   const [pendingError, setPendingError] = useState('')
   const [reviewingTradeId, setReviewingTradeId] = useState(null)
+  const [teamTrades, setTeamTrades] = useState([])
+  const [teamTradesLoading, setTeamTradesLoading] = useState(Boolean(teamReviewTeamId))
+  const [teamTradesError, setTeamTradesError] = useState('')
 
   useEffect(() => {
     setLoading(true)
@@ -45,6 +49,18 @@ export default function TransactionsPage({
       .finally(() => setPendingLoading(false))
   }, [isAdmin])
 
+  useEffect(() => {
+    if (!teamReviewTeamId) return
+    api
+      .get('/team/trades')
+      .then((res) => setTeamTrades(unwrapList(res.data)))
+      .catch(() => {
+        setTeamTradesError('Unable to load trade proposals for your team')
+        setTeamTrades([])
+      })
+      .finally(() => setTeamTradesLoading(false))
+  }, [teamReviewTeamId])
+
   async function reviewTrade(trade, decision) {
     setReviewingTradeId(trade.id)
     setPendingError('')
@@ -72,6 +88,27 @@ export default function TransactionsPage({
     }
   }
 
+  async function reviewTeamTrade(trade, decision) {
+    setReviewingTradeId(trade.id)
+    setTeamTradesError('')
+    try {
+      const { data } = await api.post(`/team/trades/${trade.id}/review`, { decision })
+      if (decision === 'rejected') {
+        setTeamTrades((current) => current.filter((item) => item.id !== trade.id))
+      } else {
+        setTeamTrades((current) =>
+          current.map((item) => (item.id === trade.id ? data.trade : item))
+        )
+      }
+    } catch (reviewError) {
+      setTeamTradesError(
+        reviewError.response?.data?.message || 'Your team response could not be saved. Refresh and try again.'
+      )
+    } finally {
+      setReviewingTradeId(null)
+    }
+  }
+
   function playerNames(tx) {
     if (tx.player_names) return tx.player_names
     if (Array.isArray(tx.players)) {
@@ -86,12 +123,111 @@ export default function TransactionsPage({
     <div>
       <PageHeader title={title} subtitle="League moves with player names." />
       {error ? <div className="error-banner">{error}</div> : null}
+      {teamReviewTeamId ? (
+        <section className="panel trade-review-panel">
+          <div className="trade-review-heading">
+            <div>
+              <h2>Trade proposals for your team</h2>
+              <p>Every participating team must accept before an admin can approve a trade.</p>
+            </div>
+            {!teamTradesLoading ? (
+              <span className="trade-team-count">{teamTrades.length} open</span>
+            ) : null}
+          </div>
+          {teamTradesError ? <div className="error-banner">{teamTradesError}</div> : null}
+          {teamTradesLoading ? (
+            <div className="loading">Loading team proposals…</div>
+          ) : teamTrades.length === 0 ? (
+            <div className="empty-state">No open trade proposals involve your team.</div>
+          ) : (
+            <div className="trade-review-list">
+              {teamTrades.map((trade) => {
+                const ownReview = (trade.teams || []).find(
+                  (team) => Number(team.id) === Number(teamReviewTeamId)
+                )
+                const acceptedCount = (trade.teams || []).filter(
+                  (team) => team.review_status === 'accepted'
+                ).length
+                const assets = [
+                  ...(trade.players || []).map((player) => ({
+                    id: `player-${player.id}`,
+                    label: player.name || `Player ${player.id}`,
+                    type: 'Player',
+                    from: player.from_team,
+                    to: player.to_team,
+                  })),
+                  ...(trade.draft_picks || []).map((pick) => ({
+                    id: `pick-${pick.id}`,
+                    label: pick.label || `Pick ${pick.id}`,
+                    type: 'Draft pick',
+                    from: pick.from_team,
+                    to: pick.to_team,
+                  })),
+                ]
+                const allAccepted = acceptedCount === (trade.teams || []).length
+                return (
+                  <article className="trade-review-card" key={trade.id}>
+                    <div className="trade-review-card-heading">
+                      <div>
+                        <h3>Proposal #{trade.id}</h3>
+                        <p>{(trade.teams || []).map((team) => team.name).filter(Boolean).join(' · ')}</p>
+                      </div>
+                      <span className={allAccepted ? 'trade-status-accepted' : 'trade-status-pending'}>
+                        {allAccepted ? 'Awaiting admin approval' : `${acceptedCount}/${trade.teams.length} accepted`}
+                      </span>
+                    </div>
+                    <div className="trade-team-approval-list">
+                      {(trade.teams || []).map((team) => (
+                        <span key={team.id} className={`trade-team-approval ${team.review_status}`}>
+                          {team.name}: {team.review_status}
+                        </span>
+                      ))}
+                    </div>
+                    {trade.description ? <p className="trade-review-description">{trade.description}</p> : null}
+                    <div className="trade-review-assets">
+                      {assets.map((asset) => (
+                        <div className="trade-review-asset" key={asset.id}>
+                          <span><small>{asset.type}</small>{asset.label}</span>
+                          <span>{asset.from || '—'} <strong>→</strong> {asset.to || '—'}</span>
+                        </div>
+                      ))}
+                    </div>
+                    {ownReview?.review_status === 'pending' ? (
+                      <div className="trade-review-actions">
+                        <span>Review this proposal for your team.</span>
+                        <div>
+                          <button
+                            type="button"
+                            className="btn btn-ghost"
+                            onClick={() => reviewTeamTrade(trade, 'rejected')}
+                            disabled={reviewingTradeId === trade.id}
+                          >
+                            Reject proposal
+                          </button>
+                          <button
+                            type="button"
+                            className="btn btn-danger"
+                            onClick={() => reviewTeamTrade(trade, 'accepted')}
+                            disabled={reviewingTradeId === trade.id}
+                          >
+                            {reviewingTradeId === trade.id ? 'Saving…' : 'Accept proposal'}
+                          </button>
+                        </div>
+                      </div>
+                    ) : null}
+                  </article>
+                )
+              })}
+            </div>
+          )}
+        </section>
+      ) : null}
       {isAdmin ? (
         <section className="panel trade-review-panel">
           <div className="trade-review-heading">
             <div>
-              <h2>Trade proposals</h2>
-              <p>Review and approve or decline pending team proposals.</p>
+              <h2>Team-approved trade proposals</h2>
+              <p>Every participating team accepted. Give final approval or decline the proposal.</p>
             </div>
             {!pendingLoading ? (
               <span className="trade-team-count">{pendingTrades.length} pending</span>
@@ -121,6 +257,9 @@ export default function TransactionsPage({
                     to: pick.to_team,
                   })),
                 ]
+                const acceptedCount = (trade.teams || []).filter(
+                  (team) => team.review_status === 'accepted'
+                ).length
                 return (
                   <article className="trade-review-card" key={trade.id}>
                     <div className="trade-review-card-heading">
@@ -128,7 +267,9 @@ export default function TransactionsPage({
                         <h3>Proposal #{trade.id}</h3>
                         <p>{(trade.teams || []).map((team) => team.name).filter(Boolean).join(' · ')}</p>
                       </div>
-                      <span className="trade-status-pending">Pending</span>
+                      <span className="trade-status-accepted">
+                        All {acceptedCount} teams accepted
+                      </span>
                     </div>
                     {trade.description ? <p className="trade-review-description">{trade.description}</p> : null}
                     <div className="trade-review-assets">

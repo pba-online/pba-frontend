@@ -55,10 +55,10 @@ export default function TeamLayout() {
           <div className="logo">PBA</div>
           <div className="sub">Team Front Office</div>
           <div className="team-front-office-name">
-            {user?.team_name || accountTeamName || user?.name || 'Team'}
+            {user?.team_name || accountTeamName || (user?.team_id ? 'Loading team…' : '')}
           </div>
         </div>
-        <div className="side-nav-user">{user?.name || 'Team'}</div>
+        {user?.name ? <div className="side-nav-user">{user.name}</div> : null}
         <nav>
           {LINKS.map((link) => (
             <NavLink key={link.to} to={link.to} end={link.end}>
