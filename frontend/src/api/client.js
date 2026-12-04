@@ -1,8 +1,14 @@
 import axios from 'axios'
 
+const configuredBaseURL = import.meta.env.VITE_API_BASE_URL
+const productionApiURL = 'https://pba-backend-1.onrender.com/api'
+const useProductionApiURL =
+  import.meta.env.PROD && configuredBaseURL?.startsWith('/')
+
 const api = axios.create({
-  baseURL: import.meta.env.VITE_API_BASE_URL ||
-    (import.meta.env.DEV ? '/api' : 'https://pba-backend-1.onrender.com/api'),
+  baseURL: useProductionApiURL
+    ? productionApiURL
+    : configuredBaseURL || (import.meta.env.DEV ? '/api' : productionApiURL),
   headers: {
     Accept: 'application/json',
     'Content-Type': 'application/json',

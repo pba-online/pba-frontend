@@ -15,7 +15,10 @@ export default function FansDashboard() {
     ])
       .then(([dashRes, standRes]) => {
         setData(dashRes.data?.data ?? dashRes.data)
-        setStandings(unwrapList(standRes.data).slice(0, 8))
+        const rows = unwrapList(standRes.data).flatMap((group) =>
+          Array.isArray(group.standings) ? group.standings : [group]
+        )
+        setStandings(rows.slice(0, 8))
       })
       .finally(() => setLoading(false))
   }, [])
