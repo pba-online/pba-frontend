@@ -2542,6 +2542,23 @@
   margin: 0;
 }
 
+.contract-edit-modal {
+  width: min(460px, 94vw);
+  max-height: 92vh;
+  overflow: auto;
+  margin: 0;
+}
+
+.contract-edit-modal h2 {
+  margin-bottom: 1rem;
+  color: var(--blue-dark);
+  font-size: 1.5rem;
+}
+
+.contract-edit-modal .modal-actions {
+  margin-top: 1rem;
+}
+
 .game-edit-modal h2 {
   margin-bottom: 1rem;
   color: var(--blue-dark);

@@ -10,6 +10,10 @@ export default function ContractsPage({ fixedTeamId = null, title = 'Contracts' 
   const [contracts, setContracts] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
+  const [editing, setEditing] = useState(null)
+  const [draftYears, setDraftYears] = useState([])
+  const [saving, setSaving] = useState(false)
+  const [editError, setEditError] = useState('')
 
   useEffect(() => {
     if (fixedTeamId) return
@@ -54,6 +58,48 @@ export default function ContractsPage({ fixedTeamId = null, title = 'Contracts' 
       contract.salaries ||
       []
     )
+  }
+
+  function openEditor(contract) {
+    setEditing(contract)
+    setDraftYears(yearsFor(contract).map((year, index) => ({
+      ...year,
+      year_number: Number(year.year_number || index + 1),
+      salary: year.salary ?? year.amount ?? '',
+    })))
+    setEditError('')
+  }
+
+  async function saveContract(event) {
+    event.preventDefault()
+    setSaving(true)
+    setEditError('')
+    try {
+      const years = draftYears.map((year) => ({
+        year_number: year.year_number,
+        salary: Number(year.salary),
+      }))
+      const { data } = await api.put(`/contracts/${editing.id}`, { years })
+      const savedYears = draftYears.map((year) => ({
+        ...year,
+        salary: years.find((saved) => saved.year_number === year.year_number).salary,
+      }))
+      setContracts((current) => current.map((contract) => contract.id === editing.id
+        ? {
+            ...contract,
+            years: savedYears,
+            contract_years: savedYears,
+            total_salary: data.contract.total_salary,
+            total: data.contract.total_salary,
+            full_contract_salary: data.contract.total_salary,
+          }
+        : contract))
+      setEditing(null)
+    } catch (saveError) {
+      setEditError(saveError.response?.data?.message || 'Unable to save this contract.')
+    } finally {
+      setSaving(false)
+    }
   }
 
   return (
@@ -107,6 +153,7 @@ export default function ContractsPage({ fixedTeamId = null, title = 'Contracts' 
                     <th>Years</th>
                     <th>Yearly salaries</th>
                     <th>Total</th>
+                    <th>Actions</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -134,6 +181,13 @@ export default function ContractsPage({ fixedTeamId = null, title = 'Contracts' 
                                 .join(' · ')}
                         </td>
                         <td>{formatMoney(c.total_salary || c.total || c.full_contract_salary)}</td>
+                        <td>
+                          {years.length > 0 ? (
+                            <button type="button" className="btn btn-ghost btn-sm" onClick={() => openEditor(c)}>
+                              Edit
+                            </button>
+                          ) : '—'}
+                        </td>
                       </tr>
                     )
                   })}
@@ -143,6 +197,50 @@ export default function ContractsPage({ fixedTeamId = null, title = 'Contracts' 
           </div>
         ))
       )}
+
+      {editing ? (
+        <div className="modal-backdrop" onClick={() => !saving && setEditing(null)} role="presentation">
+          <section
+            className="contract-edit-modal panel"
+            role="dialog"
+            aria-modal="true"
+            aria-label={`Edit ${editing.name} contract`}
+            onClick={(event) => event.stopPropagation()}
+          >
+            <h2>Edit {editing.name} contract</h2>
+            {editError ? <div className="error-banner">{editError}</div> : null}
+            <form onSubmit={saveContract}>
+              {draftYears.map((year, index) => (
+                <div className="form-field" key={year.year_number}>
+                  <label htmlFor={`contract-${editing.id}-year-${year.year_number}`}>
+                    {year.year || year.season || year.season_year || `Year ${index + 1}`} salary
+                  </label>
+                  <input
+                    id={`contract-${editing.id}-year-${year.year_number}`}
+                    type="number"
+                    min="0"
+                    max="2000000000"
+                    step="1"
+                    value={year.salary}
+                    onChange={(event) => setDraftYears((current) => current.map((item) =>
+                      item.year_number === year.year_number ? { ...item, salary: event.target.value } : item
+                    ))}
+                    required
+                  />
+                </div>
+              ))}
+              <div className="modal-actions">
+                <button type="button" className="btn btn-ghost" onClick={() => setEditing(null)} disabled={saving}>
+                  Cancel
+                </button>
+                <button type="submit" className="btn btn-primary" disabled={saving}>
+                  {saving ? 'Saving…' : 'Save contract'}
+                </button>
+              </div>
+            </form>
+          </section>
+        </div>
+      ) : null}
     </div>
   )
 }
