@@ -12,6 +12,8 @@ export default function ContractsPage({ fixedTeamId = null, title = 'Contracts' 
   const [error, setError] = useState('')
   const [editing, setEditing] = useState(null)
   const [draftYears, setDraftYears] = useState([])
+  const [draftSignedDate, setDraftSignedDate] = useState('')
+  const [draftDuration, setDraftDuration] = useState(1)
   const [saving, setSaving] = useState(false)
   const [editError, setEditError] = useState('')
 
@@ -61,12 +63,23 @@ export default function ContractsPage({ fixedTeamId = null, title = 'Contracts' 
   }
 
   function openEditor(contract) {
+    const years = yearsFor(contract)
+    const yearsByNumber = new Map(years.map((year, index) => [
+      Number(year.year_number || index + 1),
+      year,
+    ]))
     setEditing(contract)
-    setDraftYears(yearsFor(contract).map((year, index) => ({
-      ...year,
-      year_number: Number(year.year_number || index + 1),
-      salary: year.salary ?? year.amount ?? '',
-    })))
+    setDraftYears(Array.from({ length: 5 }, (_, index) => {
+      const yearNumber = index + 1
+      const year = yearsByNumber.get(yearNumber)
+      return {
+        ...year,
+        year_number: yearNumber,
+        salary: year?.salary ?? year?.amount ?? '',
+      }
+    }))
+    setDraftSignedDate(contract.signed_date || '')
+    setDraftDuration(Math.max(1, Math.min(5, years.length || 1)))
     setEditError('')
   }
 
@@ -75,20 +88,22 @@ export default function ContractsPage({ fixedTeamId = null, title = 'Contracts' 
     setSaving(true)
     setEditError('')
     try {
-      const years = draftYears.map((year) => ({
+      const years = draftYears.slice(0, draftDuration).map((year) => ({
         year_number: year.year_number,
         salary: Number(year.salary),
       }))
-      const { data } = await api.put(`/contracts/${editing.id}`, { years })
-      const savedYears = draftYears.map((year) => ({
-        ...year,
-        salary: years.find((saved) => saved.year_number === year.year_number).salary,
-      }))
+      const { data } = await api.put(`/contracts/${editing.id}`, {
+        signed_date: draftSignedDate || null,
+        years,
+      })
+      const savedYears = data.contract.years
       setContracts((current) => current.map((contract) => contract.id === editing.id
         ? {
             ...contract,
             years: savedYears,
             contract_years: savedYears,
+            years_count: savedYears.length,
+            signed_date: data.contract.signed_date,
             total_salary: data.contract.total_salary,
             total: data.contract.total_salary,
             full_contract_salary: data.contract.total_salary,
@@ -150,6 +165,7 @@ export default function ContractsPage({ fixedTeamId = null, title = 'Contracts' 
                 <thead>
                   <tr>
                     <th>Name</th>
+                    <th>Signed</th>
                     <th>Years</th>
                     <th>Yearly salaries</th>
                     <th>Total</th>
@@ -168,13 +184,14 @@ export default function ContractsPage({ fixedTeamId = null, title = 'Contracts' 
                     return (
                       <tr key={c.id}>
                         <td>{name}</td>
+                        <td>{c.signed_date || '—'}</td>
                         <td>{c.years_count || years.length || c.length || '—'}</td>
                         <td>
                           {years.length === 0
                             ? formatMoney(c.salary || c.annual_salary)
                             : years
-                                .map((y) => {
-                                  const yr = y.year || y.season || y.season_year || ''
+                                .map((y, index) => {
+                                  const yr = y.year || y.season || y.season_year || `Year ${y.year_number || index + 1}`
                                   const sal = y.salary ?? y.amount
                                   return `${yr}: ${formatMoney(sal)}`
                                 })
@@ -182,11 +199,9 @@ export default function ContractsPage({ fixedTeamId = null, title = 'Contracts' 
                         </td>
                         <td>{formatMoney(c.total_salary || c.total || c.full_contract_salary)}</td>
                         <td>
-                          {years.length > 0 ? (
-                            <button type="button" className="btn btn-ghost btn-sm" onClick={() => openEditor(c)}>
-                              Edit
-                            </button>
-                          ) : '—'}
+                          <button type="button" className="btn btn-ghost btn-sm" onClick={() => openEditor(c)}>
+                            Edit
+                          </button>
                         </td>
                       </tr>
                     )
@@ -210,10 +225,31 @@ export default function ContractsPage({ fixedTeamId = null, title = 'Contracts' 
             <h2>Edit {editing.name} contract</h2>
             {editError ? <div className="error-banner">{editError}</div> : null}
             <form onSubmit={saveContract}>
+              <div className="form-field">
+                <label htmlFor={`contract-${editing.id}-signed-date`}>Date signed</label>
+                <input
+                  id={`contract-${editing.id}-signed-date`}
+                  type="date"
+                  value={draftSignedDate}
+                  onChange={(event) => setDraftSignedDate(event.target.value)}
+                />
+              </div>
+              <div className="form-field">
+                <label htmlFor={`contract-${editing.id}-duration`}>Contract length</label>
+                <select
+                  id={`contract-${editing.id}-duration`}
+                  value={draftDuration}
+                  onChange={(event) => setDraftDuration(Number(event.target.value))}
+                >
+                  {Array.from({ length: 5 }, (_, index) => index + 1).map((years) => (
+                    <option key={years} value={years}>{years} {years === 1 ? 'year' : 'years'}</option>
+                  ))}
+                </select>
+              </div>
               {draftYears.map((year, index) => (
                 <div className="form-field" key={year.year_number}>
                   <label htmlFor={`contract-${editing.id}-year-${year.year_number}`}>
-                    {year.year || year.season || year.season_year || `Year ${index + 1}`} salary
+                    Year {index + 1} salary
                   </label>
                   <input
                     id={`contract-${editing.id}-year-${year.year_number}`}
@@ -225,7 +261,8 @@ export default function ContractsPage({ fixedTeamId = null, title = 'Contracts' 
                     onChange={(event) => setDraftYears((current) => current.map((item) =>
                       item.year_number === year.year_number ? { ...item, salary: event.target.value } : item
                     ))}
-                    required
+                    disabled={index >= draftDuration}
+                    required={index < draftDuration}
                   />
                 </div>
               ))}
