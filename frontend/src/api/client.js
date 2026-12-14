@@ -5,6 +5,16 @@ const productionApiURL = 'https://pba-backend-1.onrender.com/api'
 const useProductionApiURL =
   import.meta.env.PROD && configuredBaseURL?.startsWith('/')
 
+export function getApiErrorMessage(error, fallback) {
+  if (error?.code === 'ECONNABORTED' || error?.code === 'ETIMEDOUT') {
+    return 'The API request timed out. Check your connection and try again.'
+  }
+  if (!error?.response) {
+    return 'Unable to reach the API. Check your network connection, API server, and CORS configuration.'
+  }
+  return error.response.data?.message || fallback
+}
+
 const api = axios.create({
   baseURL: useProductionApiURL
     ? productionApiURL

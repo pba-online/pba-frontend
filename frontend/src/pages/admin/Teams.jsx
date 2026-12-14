@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import api from '../../api/client'
+import api, { getApiErrorMessage } from '../../api/client'
 import PageHeader from '../../components/PageHeader'
 import TeamEditorModal from '../../components/TeamEditorModal'
 import { unwrapList } from '../../utils/helpers'
@@ -39,8 +39,9 @@ export default function AdminTeams() {
     try {
       const teamsRes = await api.get('/teams')
       setTeams(unwrapList(teamsRes.data))
-    } catch {
-      setError('Unable to load teams')
+      setError(Object.values(teamsRes.data?.errors || {})[0] || '')
+    } catch (error) {
+      setError(getApiErrorMessage(error, 'Unable to load teams'))
       setTeams([])
     } finally {
       setLoading(false)
