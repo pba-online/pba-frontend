@@ -94,7 +94,7 @@ export default function TeamLayout() {
     <div className="app-shell">
       <aside className="side-nav">
         <div className="side-nav-brand">
-          <div className="logo">PBA</div>
+          <img className="logo" src="/pba-logo.png" alt="PBA logo" />
           <div className="sub">Team Front Office</div>
           <div className="team-front-office-name">
             {user?.team_name || accountTeamName || (user?.team_id ? 'Loading team…' : '')}

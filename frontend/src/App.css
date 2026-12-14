@@ -24,10 +24,10 @@
 }
 
 .side-nav-brand .logo {
-  font-family: var(--font-display);
-  font-size: 2.4rem;
-  letter-spacing: 0.08em;
-  line-height: 1;
+  display: block;
+  width: 5.5rem;
+  height: auto;
+  object-fit: contain;
 }
 
 .side-nav-brand .sub {
@@ -138,15 +138,14 @@
   max-width: 900px;
 }
 
-.landing-brand {
-  font-family: var(--font-display);
-  font-size: clamp(6rem, 22vw, 14rem);
-  line-height: 0.85;
-  letter-spacing: 0.06em;
-  background: linear-gradient(120deg, #fff 10%, #93c5fd 45%, #fca5a5 80%);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
+.landing-hero-art {
+  display: block;
+  width: min(100%, 47rem);
+  max-width: 100%;
+  height: auto;
+  object-fit: contain;
+  border-radius: 0.75rem;
+  box-shadow: 0 1.5rem 4rem rgba(0, 0, 0, 0.35);
   animation: brandIn 0.9s ease both;
 }
 

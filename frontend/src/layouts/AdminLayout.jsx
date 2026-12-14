@@ -32,7 +32,7 @@ export default function AdminLayout() {
     <div className="app-shell">
       <aside className="side-nav">
         <div className="side-nav-brand">
-          <div className="logo">PBA</div>
+          <img className="logo" src="/pba-logo.png" alt="PBA logo" />
           <div className="sub">Admin Control</div>
         </div>
         <div className="side-nav-user">{user?.name || 'Admin'}</div>

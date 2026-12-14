@@ -41,7 +41,11 @@ export default function Landing() {
     <div className="landing">
       <section className="landing-hero">
         <div className="landing-hero-inner">
-          <div className="landing-brand">PBA</div>
+          <img
+            className="landing-hero-art"
+            src="/pba-3d-logo.webp"
+            alt="Three-dimensional PBA logo"
+          />
           <p className="landing-tagline">
             Philippine Basketball Association — live standings, rosters, and league drama for every fan.
           </p>
