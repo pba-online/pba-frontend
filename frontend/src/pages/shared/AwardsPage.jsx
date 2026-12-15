@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import api from '../../api/client'
 import PageHeader from '../../components/PageHeader'
+import SearchableSelect from '../../components/SearchableSelect'
 import SeasonFilter from '../../components/SeasonFilter'
 import { unwrapList } from '../../utils/helpers'
 
@@ -188,22 +189,10 @@ export default function AwardsPage({ title = 'Awards', editable = false }) {
     }
   }
 
-  function renderPlayerOptions(currentPlayerId, unavailableIds = new Set()) {
-    return (
-      <>
-        <option value="">Select a player</option>
-        {players.map((player) => (
-          <option
-            key={player.id}
-            value={player.id}
-            disabled={unavailableIds.has(String(player.id)) && String(player.id) !== currentPlayerId}
-          >
-            {player.name}{player.team_name ? ` — ${player.team_name}` : ''}
-          </option>
-        ))}
-      </>
-    )
-  }
+  const playerOptions = players.map((player) => ({
+    value: String(player.id),
+    label: `${player.name}${player.team_name ? ` — ${player.team_name}` : ''}`,
+  }))
 
   return (
     <div>
@@ -236,25 +225,33 @@ export default function AwardsPage({ title = 'Awards', editable = false }) {
                 {PLAYER_AWARDS.map(([key, label]) => (
                   <div className="form-field" key={key}>
                     <label htmlFor={`award-${key}`}>{label}</label>
-                    <select
-                      id={`award-${key}`}
-                      value={form[key]}
-                      onChange={(event) => setForm((current) => ({
-                        ...current,
-                        [key]: event.target.value,
-                      }))}
-                    >
-                      {key === 'coach_of_the_year' ? (
-                        <>
-                          <option value="">No recipient selected</option>
-                          {coaches.map((coach) => (
-                            <option key={coach.id} value={coach.id}>
-                              {coach.name}{coach.team_name ? ` — ${coach.team_name}` : ''}
-                            </option>
-                          ))}
-                        </>
-                      ) : renderPlayerOptions(form[key])}
-                    </select>
+                    {key === 'coach_of_the_year' ? (
+                      <select
+                        id={`award-${key}`}
+                        value={form[key]}
+                        onChange={(event) => setForm((current) => ({
+                          ...current,
+                          [key]: event.target.value,
+                        }))}
+                      >
+                        <option value="">No recipient selected</option>
+                        {coaches.map((coach) => (
+                          <option key={coach.id} value={coach.id}>
+                            {coach.name}{coach.team_name ? ` — ${coach.team_name}` : ''}
+                          </option>
+                        ))}
+                      </select>
+                    ) : (
+                      <SearchableSelect
+                        id={`award-${key}`}
+                        value={form[key]}
+                        options={playerOptions}
+                        onChange={(playerId) => setForm((current) => ({
+                          ...current,
+                          [key]: playerId,
+                        }))}
+                      />
+                    )}
                   </div>
                 ))}
               </div>
@@ -279,14 +276,14 @@ export default function AwardsPage({ title = 'Awards', editable = false }) {
                         return (
                           <div className="form-field" key={inputId}>
                             <label htmlFor={inputId}>Player {slotIndex + 1}</label>
-                            <select
+                            <SearchableSelect
                               id={inputId}
                               value={playerId}
                               required
-                              onChange={(event) => updateAllPbaPlayer(teamKey, slotIndex, event.target.value)}
-                            >
-                              {renderPlayerOptions(playerId, unavailableIds)}
-                            </select>
+                              options={playerOptions}
+                              unavailableValues={unavailableIds}
+                              onChange={(selectedPlayerId) => updateAllPbaPlayer(teamKey, slotIndex, selectedPlayerId)}
+                            />
                           </div>
                         )
                       })}
