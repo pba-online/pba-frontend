@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { NavLink, Outlet, Navigate } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 
@@ -21,6 +22,7 @@ const LINKS = [
 
 export default function AdminLayout() {
   const { user, logout, isAuthenticated } = useAuth()
+  const [menuOpen, setMenuOpen] = useState(false)
 
   if (!isAuthenticated) return <Navigate to="/" replace />
   if (user?.role !== 'admin') {
@@ -30,15 +32,24 @@ export default function AdminLayout() {
 
   return (
     <div className="app-shell">
-      <aside className="side-nav">
+      <aside className={`side-nav${menuOpen ? ' is-menu-open' : ''}`}>
         <div className="side-nav-brand">
           <img className="logo" src="/pba-logo.png" alt="PBA logo" />
           <div className="sub">Admin Control</div>
+          <button
+            type="button"
+            className="side-nav-toggle"
+            aria-controls="app-navigation"
+            aria-expanded={menuOpen}
+            onClick={() => setMenuOpen((open) => !open)}
+          >
+            {menuOpen ? 'Close' : 'Menu'}
+          </button>
         </div>
         <div className="side-nav-user">{user?.name || 'Admin'}</div>
-        <nav>
+        <nav id="app-navigation">
           {LINKS.map((link) => (
-            <NavLink key={link.to} to={link.to} end={link.end}>
+            <NavLink key={link.to} to={link.to} end={link.end} onClick={() => setMenuOpen(false)}>
               {link.label}
             </NavLink>
           ))}

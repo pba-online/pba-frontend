@@ -27,6 +27,7 @@ export default function TeamLayout() {
   const [unreadCount, setUnreadCount] = useState(0)
   const [showNotifications, setShowNotifications] = useState(false)
   const [notificationError, setNotificationError] = useState('')
+  const [menuOpen, setMenuOpen] = useState(false)
 
   useEffect(() => {
     if (user?.team_name || !user?.team_id) return
@@ -92,18 +93,27 @@ export default function TeamLayout() {
 
   return (
     <div className="app-shell">
-      <aside className="side-nav">
+      <aside className={`side-nav${menuOpen ? ' is-menu-open' : ''}`}>
         <div className="side-nav-brand">
           <img className="logo" src="/pba-logo.png" alt="PBA logo" />
           <div className="sub">Team Front Office</div>
           <div className="team-front-office-name">
             {user?.team_name || accountTeamName || (user?.team_id ? 'Loading team…' : '')}
           </div>
+          <button
+            type="button"
+            className="side-nav-toggle"
+            aria-controls="app-navigation"
+            aria-expanded={menuOpen}
+            onClick={() => setMenuOpen((open) => !open)}
+          >
+            {menuOpen ? 'Close' : 'Menu'}
+          </button>
         </div>
         {user?.name ? <div className="side-nav-user">{user.name}</div> : null}
-        <nav>
+        <nav id="app-navigation">
           {LINKS.map((link) => (
-            <NavLink key={link.to} to={link.to} end={link.end}>
+            <NavLink key={link.to} to={link.to} end={link.end} onClick={() => setMenuOpen(false)}>
               {link.label}
             </NavLink>
           ))}

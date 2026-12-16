@@ -2879,3 +2879,141 @@
     width: 100%;
   }
 }
+
+.side-nav-toggle {
+  display: none;
+}
+
+@media (max-width: 900px) {
+  .side-nav {
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    max-height: 100vh;
+    max-height: 100dvh;
+    overflow-y: auto;
+  }
+
+  .side-nav-brand {
+    position: relative;
+    padding: 0.65rem 5rem 0.65rem 1rem;
+  }
+
+  .side-nav-brand .logo {
+    width: 3.5rem;
+  }
+
+  .side-nav-toggle {
+    position: absolute;
+    top: 50%;
+    right: 1rem;
+    display: inline-flex;
+    min-height: 2.75rem;
+    align-items: center;
+    justify-content: center;
+    padding: 0.5rem 0.8rem;
+    border: 1px solid rgba(255, 255, 255, 0.35);
+    border-radius: 8px;
+    background: rgba(255, 255, 255, 0.08);
+    color: white;
+    font-weight: 700;
+    transform: translateY(-50%);
+  }
+
+  .side-nav nav {
+    display: none;
+    flex-direction: column;
+    flex-wrap: nowrap;
+    overflow-y: auto;
+  }
+
+  .side-nav.is-menu-open nav {
+    display: flex;
+  }
+
+  .side-nav-footer {
+    display: none;
+  }
+
+  .side-nav.is-menu-open .side-nav-footer {
+    display: block;
+  }
+
+  .main-content {
+    padding: 1.25rem 1.25rem 2rem;
+  }
+}
+
+@media (max-width: 600px) {
+  .main-content {
+    padding: 1rem 0.8rem 1.5rem;
+  }
+
+  .page-header {
+    align-items: flex-start;
+    margin-bottom: 1rem;
+  }
+
+  .page-header h1 {
+    font-size: clamp(1.8rem, 8vw, 2.3rem);
+  }
+
+  .filters-row {
+    align-items: stretch;
+  }
+
+  .filters-row .filter-group {
+    min-width: 0;
+    width: 100%;
+  }
+
+  .panel {
+    padding: 0.9rem;
+  }
+
+  .table-wrap {
+    max-width: 100%;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .data-table th,
+  .data-table td {
+    padding: 0.6rem;
+    font-size: 0.82rem;
+  }
+
+  .toggle-group {
+    max-width: 100%;
+    overflow-x: auto;
+  }
+
+  .chip {
+    white-space: nowrap;
+  }
+
+  .game-edit-modal form {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .attr-row {
+    grid-template-columns: minmax(75px, auto) minmax(0, 1fr) 38px;
+    gap: 0.45rem;
+  }
+
+  .landing-hero {
+    min-height: 85svh;
+    padding: 2rem 1.1rem;
+  }
+
+  .landing-cta > .btn {
+    flex: 1 1 100%;
+  }
+
+  .landing-login {
+    padding: 3rem 1rem;
+  }
+
+  .login-card {
+    padding: 1.1rem;
+  }
+}
