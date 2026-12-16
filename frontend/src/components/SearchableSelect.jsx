@@ -5,6 +5,7 @@ export default function SearchableSelect({
   value,
   options,
   onChange,
+  entityLabel = 'player',
   placeholder = 'Select a player',
   unavailableValues = new Set(),
   required = false,
@@ -14,11 +15,12 @@ export default function SearchableSelect({
   const [activeIndex, setActiveIndex] = useState(-1)
   const inputRef = useRef(null)
   const selectedOption = options.find((option) => option.value === String(value))
+  const entityPlural = entityLabel === 'coach' ? 'coaches' : `${entityLabel}s`
   const filteredOptions = options.filter((option) =>
     option.label.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase())
   )
   const items = [
-    ...(!required ? [{ value: '', label: 'No player selected', isClear: true }] : []),
+    ...(!required ? [{ value: '', label: `No ${entityLabel} selected`, isClear: true }] : []),
     ...filteredOptions,
   ]
 
@@ -96,7 +98,7 @@ export default function SearchableSelect({
         aria-expanded={isOpen}
         aria-controls={`${id}-listbox`}
         aria-activedescendant={isOpen && activeIndex >= 0 ? `${id}-option-${activeIndex}` : undefined}
-        placeholder={isOpen ? 'Search players…' : placeholder}
+        placeholder={isOpen ? `Search ${entityPlural}…` : placeholder}
         value={isOpen ? query : selectedOption?.label || ''}
         required={required && !value}
         onFocus={() => {
@@ -117,7 +119,9 @@ export default function SearchableSelect({
           setIsOpen(true)
           setActiveIndex(firstEnabledIndex(nextItems, nextQuery.trim() && !required ? 1 : 0))
           event.target.setCustomValidity(
-            required && !value && nextQuery ? 'Choose a player from the list.' : ''
+            required && !value && nextQuery
+              ? `Choose a ${entityLabel} from the list.`
+              : ''
           )
         }}
         onKeyDown={handleKeyDown}
@@ -143,7 +147,7 @@ export default function SearchableSelect({
               </div>
             )
           }) : (
-            <div className="searchable-select-empty">No players match your search.</div>
+            <div className="searchable-select-empty">No {entityPlural} match your search.</div>
           )}
         </div>
       ) : null}

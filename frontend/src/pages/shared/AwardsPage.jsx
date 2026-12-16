@@ -193,6 +193,10 @@ export default function AwardsPage({ title = 'Awards', editable = false }) {
     value: String(player.id),
     label: `${player.name}${player.team_name ? ` — ${player.team_name}` : ''}`,
   }))
+  const coachOptions = coaches.map((coach) => ({
+    value: String(coach.id),
+    label: `${coach.name}${coach.team_name ? ` — ${coach.team_name}` : ''}`,
+  }))
 
   return (
     <div>
@@ -226,21 +230,17 @@ export default function AwardsPage({ title = 'Awards', editable = false }) {
                   <div className="form-field" key={key}>
                     <label htmlFor={`award-${key}`}>{label}</label>
                     {key === 'coach_of_the_year' ? (
-                      <select
+                      <SearchableSelect
                         id={`award-${key}`}
+                        entityLabel="coach"
+                        placeholder="Select a coach"
                         value={form[key]}
-                        onChange={(event) => setForm((current) => ({
+                        options={coachOptions}
+                        onChange={(coachId) => setForm((current) => ({
                           ...current,
-                          [key]: event.target.value,
+                          [key]: coachId,
                         }))}
-                      >
-                        <option value="">No recipient selected</option>
-                        {coaches.map((coach) => (
-                          <option key={coach.id} value={coach.id}>
-                            {coach.name}{coach.team_name ? ` — ${coach.team_name}` : ''}
-                          </option>
-                        ))}
-                      </select>
+                      />
                     ) : (
                       <SearchableSelect
                         id={`award-${key}`}
