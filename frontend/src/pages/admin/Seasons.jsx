@@ -21,6 +21,8 @@ export default function AdminSeasons() {
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
   const [busyAction, setBusyAction] = useState('')
+  const [editingConferenceId, setEditingConferenceId] = useState(null)
+  const [conferenceDateDraft, setConferenceDateDraft] = useState({ start_date: '', end_date: '' })
   const [error, setError] = useState('')
   const [success, setSuccess] = useState('')
 
@@ -50,6 +52,35 @@ export default function AdminSeasons() {
           : conference
       )),
     }))
+  }
+
+  function startEditingConferenceDates(conference) {
+    setEditingConferenceId(conference.id)
+    setConferenceDateDraft({
+      start_date: conference.start_date || '',
+      end_date: conference.end_date || '',
+    })
+    setError('')
+    setSuccess('')
+  }
+
+  async function saveConferenceDates(conference) {
+    setBusyAction(`conference-dates-${conference.id}`)
+    setError('')
+    setSuccess('')
+    try {
+      await api.put(`/conferences/${conference.id}/dates`, {
+        start_date: conferenceDateDraft.start_date || null,
+        end_date: conferenceDateDraft.end_date || null,
+      })
+      setEditingConferenceId(null)
+      setSuccess(`${conference.name} dates updated.`)
+      await load()
+    } catch (requestError) {
+      setError(getApiErrorMessage(requestError, 'Unable to update conference dates'))
+    } finally {
+      setBusyAction('')
+    }
   }
 
   async function handleSubmit(event) {
@@ -174,25 +205,32 @@ export default function AdminSeasons() {
                     <Status status={season.status} />
                   </div>
                   <div className="season-actions">
-                    {season.status === 'upcoming' ? (
-                      <button
-                        type="button"
-                        className="btn btn-primary btn-sm"
-                        disabled={busyAction !== '' || hasActiveSeason}
-                        onClick={() => runAction(
-                          `season-start-${season.id}`,
-                          `/seasons/${season.id}/start`,
-                          'Season started.',
-                        )}
-                      >
-                        {busyAction === `season-start-${season.id}` ? 'Starting…' : 'Start season'}
-                      </button>
-                    ) : null}
+                    <button
+                      type="button"
+                      className="btn btn-primary btn-sm"
+                      disabled={busyAction !== '' || hasActiveSeason || season.status !== 'upcoming' || editingConferenceId !== null}
+                      title={
+                        season.status === 'active'
+                          ? 'This season is already active.'
+                          : season.status === 'ended'
+                            ? 'Ended seasons cannot be restarted.'
+                            : hasActiveSeason
+                              ? 'End the active season first.'
+                              : undefined
+                      }
+                      onClick={() => runAction(
+                        `season-start-${season.id}`,
+                        `/seasons/${season.id}/start`,
+                        'Season started.',
+                      )}
+                    >
+                      {busyAction === `season-start-${season.id}` ? 'Starting…' : 'Start season'}
+                    </button>
                     {season.status === 'active' ? (
                       <button
                         type="button"
                         className="btn btn-ghost btn-sm"
-                        disabled={busyAction !== '' || !canEndSeason}
+                        disabled={busyAction !== '' || !canEndSeason || editingConferenceId !== null}
                         title={!canEndSeason ? 'End both conferences first.' : undefined}
                         onClick={() => runAction(
                           `season-end-${season.id}`,
@@ -218,17 +256,75 @@ export default function AdminSeasons() {
                         <div className="season-conference-info">
                           <h3>{conference.name}</h3>
                           <Status status={conference.status} />
-                          <dl>
-                            <div><dt>Start</dt><dd>{conference.start_date || '—'}</dd></div>
-                            <div><dt>End</dt><dd>{conference.end_date || '—'}</dd></div>
-                          </dl>
+                          {editingConferenceId === conference.id ? (
+                            <div className="season-date-inputs">
+                              <label>
+                                Start date
+                                <input
+                                  type="date"
+                                  max={conferenceDateDraft.end_date || undefined}
+                                  value={conferenceDateDraft.start_date}
+                                  onChange={(event) => setConferenceDateDraft((current) => ({
+                                    ...current,
+                                    start_date: event.target.value,
+                                  }))}
+                                />
+                              </label>
+                              <label>
+                                End date
+                                <input
+                                  type="date"
+                                  min={conferenceDateDraft.start_date || undefined}
+                                  value={conferenceDateDraft.end_date}
+                                  onChange={(event) => setConferenceDateDraft((current) => ({
+                                    ...current,
+                                    end_date: event.target.value,
+                                  }))}
+                                />
+                              </label>
+                            </div>
+                          ) : (
+                            <dl>
+                              <div><dt>Start</dt><dd>{conference.start_date || '—'}</dd></div>
+                              <div><dt>End</dt><dd>{conference.end_date || '—'}</dd></div>
+                            </dl>
+                          )}
                         </div>
                         <div className="season-actions">
+                          {editingConferenceId === conference.id ? (
+                            <>
+                              <button
+                                type="button"
+                                className="btn btn-primary btn-sm"
+                                disabled={busyAction !== ''}
+                                onClick={() => saveConferenceDates(conference)}
+                              >
+                                {busyAction === `conference-dates-${conference.id}` ? 'Saving…' : 'Save dates'}
+                              </button>
+                              <button
+                                type="button"
+                                className="btn btn-ghost btn-sm"
+                                disabled={busyAction !== ''}
+                                onClick={() => setEditingConferenceId(null)}
+                              >
+                                Cancel
+                              </button>
+                            </>
+                          ) : (
+                            <button
+                              type="button"
+                              className="btn btn-ghost btn-sm"
+                              disabled={busyAction !== ''}
+                              onClick={() => startEditingConferenceDates(conference)}
+                            >
+                              Edit dates
+                            </button>
+                          )}
                           {conference.status !== 'ended' ? (
                             <button
                               type="button"
                               className="btn btn-primary btn-sm"
-                              disabled={!canStart || busyAction !== ''}
+                              disabled={!canStart || busyAction !== '' || editingConferenceId !== null}
                               title={!canStart ? 'Start the season first, and end any active conference.' : undefined}
                               onClick={() => runAction(
                                 `conference-start-${conference.id}`,
@@ -243,7 +339,7 @@ export default function AdminSeasons() {
                             <button
                               type="button"
                               className="btn btn-ghost btn-sm"
-                              disabled={busyAction !== ''}
+                              disabled={busyAction !== '' || editingConferenceId !== null}
                               onClick={() => runAction(
                                 `conference-end-${conference.id}`,
                                 `/conferences/${conference.id}/end`,
