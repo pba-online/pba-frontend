@@ -1,14 +1,12 @@
 import { useEffect, useState } from 'react'
 import api from '../../api/client'
 import PageHeader from '../../components/PageHeader'
-import SeasonFilter from '../../components/SeasonFilter'
 import PlayerCardModal from '../../components/PlayerCardModal'
 import GradeBadge from '../../components/GradeBadge'
 import { formatMoney, getRatingValue, unwrapList } from '../../utils/helpers'
 
 export default function TeamRoster() {
   const [mode, setMode] = useState('players')
-  const [seasonId, setSeasonId] = useState('')
   const [rows, setRows] = useState([])
   const [loading, setLoading] = useState(true)
   const [selected, setSelected] = useState(null)
@@ -17,17 +15,15 @@ export default function TeamRoster() {
   useEffect(() => {
     setLoading(true)
     setError('')
-    const params = {}
-    if (mode === 'players' && seasonId) params.season_id = seasonId
     api
-      .get(mode === 'players' ? '/team/rosters' : '/team/coaches/staff', { params })
+      .get(mode === 'players' ? '/team/rosters' : '/team/coaches/staff')
       .then((res) => setRows(unwrapList(res.data)))
       .catch(() => {
         setError('Unable to load roster')
         setRows([])
       })
       .finally(() => setLoading(false))
-  }, [mode, seasonId])
+  }, [mode])
 
   return (
     <div>
@@ -41,7 +37,6 @@ export default function TeamRoster() {
           Coaches
         </button>
       </div>
-      {mode === 'players' ? <div className="filters-row"><SeasonFilter value={seasonId} onChange={setSeasonId} /></div> : null}
       <div className="panel">
         {loading ? (
           <div className="loading">Loading…</div>

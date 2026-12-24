@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react'
 import api from '../../api/client'
 import PageHeader from '../../components/PageHeader'
-import SeasonFilter from '../../components/SeasonFilter'
 import PlayerCardModal from '../../components/PlayerCardModal'
 import GradeBadge from '../../components/GradeBadge'
 import { formatMoney, getRatingValue, unwrapList } from '../../utils/helpers'
@@ -10,7 +9,6 @@ export default function FansRoster() {
   const [mode, setMode] = useState('players')
   const [teams, setTeams] = useState([])
   const [teamId, setTeamId] = useState('')
-  const [seasonId, setSeasonId] = useState('')
   const [rows, setRows] = useState([])
   const [loading, setLoading] = useState(false)
   const [selected, setSelected] = useState(null)
@@ -31,7 +29,6 @@ export default function FansRoster() {
         if (mode === 'players') {
           const params = {}
           if (teamId) params.team_id = teamId
-          if (seasonId) params.season_id = seasonId
           const res = await api.get('/rosters', { params })
           setRows(unwrapList(res.data))
         } else {
@@ -48,7 +45,7 @@ export default function FansRoster() {
       }
     }
     load()
-  }, [mode, teamId, seasonId])
+  }, [mode, teamId])
 
   return (
     <div>
@@ -79,7 +76,6 @@ export default function FansRoster() {
             ))}
           </select>
         </div>
-        {mode === 'players' ? <SeasonFilter value={seasonId} onChange={setSeasonId} /> : null}
       </div>
       <div className="panel">
         {loading ? (
