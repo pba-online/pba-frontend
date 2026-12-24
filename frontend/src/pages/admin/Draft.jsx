@@ -38,7 +38,7 @@ export default function AdminDraft() {
         const seasonList = unwrapList(seasonsResponse.data)
         setDrafts(draftList)
         setTeams(unwrapList(teamsResponse.data))
-        setSeasonId((current) => current || seasonList.find((season) => season.is_current)?.id || seasonList[0]?.id || '')
+        setSeasonId((current) => current || seasonList.find((season) => season.status === 'active' || season.is_current)?.id || seasonList[0]?.id || '')
         setSelectedDraftId((current) => current || draftList[0]?.id || '')
       } catch (err) {
         setError(getErrorMessage(err, 'Unable to load draft setup'))

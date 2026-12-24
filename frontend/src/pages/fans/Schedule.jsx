@@ -25,7 +25,7 @@ export default function FansSchedule() {
         if (!active) return
         setGames(unwrapList(gamesResponse.data))
         setTeams(unwrapList(teamsResponse.data))
-        setCurrentSeason(unwrapList(seasonsResponse.data).find((season) => season.is_current) || null)
+        setCurrentSeason(unwrapList(seasonsResponse.data).find((season) => season.status === 'active' || season.is_current) || null)
       })
       .catch(() => {
         if (active) setError('Unable to load the league schedule.')

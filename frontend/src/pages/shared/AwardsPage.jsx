@@ -318,7 +318,7 @@ export default function AwardsPage({ title = 'Awards', editable = false }) {
                     <td>{award.name || award.award_name || award.title || '—'}</td>
                     <td>{award.winner?.name || award.player?.name || award.recipient_name || award.winner_name || '—'}</td>
                     <td>{award.team?.name || award.team_name || '—'}</td>
-                    <td>{award.season?.name || award.season_name || award.year || '—'}</td>
+                    <td>{[award.season_name || award.season?.season_name, award.year || award.season?.season_year].filter(Boolean).join(' ') || '—'}</td>
                   </tr>
                 ))}
               </tbody>

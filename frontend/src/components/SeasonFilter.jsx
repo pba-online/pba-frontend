@@ -21,8 +21,6 @@ export default function SeasonFilter({
 
                 const response = await api.get('/seasons')
 
-                console.log('SEASONS API RESPONSE:', response.data)
-
                 // /seasons returns an array directly
                 const list = Array.isArray(response.data)
                     ? response.data
@@ -37,6 +35,7 @@ export default function SeasonFilter({
                     const current =
                         list.find(
                             (season) =>
+                                season.status === 'active' ||
                                 season.is_current === true ||
                                 season.is_current === 1
                         ) || list[0]
@@ -121,8 +120,8 @@ export default function SeasonFilter({
                                 key={season.id}
                                 value={season.id}
                             >
-                                {season.conference_season ||
-                                    `Season ${season.season_year}`}
+                                                {[season.season_name, season.season_year].filter(Boolean).join(' ') ||
+                                                    `Season ${season.season_year}`}
                             </option>
                         ))}
                     </>

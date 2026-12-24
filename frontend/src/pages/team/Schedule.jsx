@@ -23,7 +23,7 @@ export default function TeamSchedule() {
       .then(([gamesResponse, seasonsResponse]) => {
         if (!active) return
         setGames(unwrapList(gamesResponse.data))
-        setCurrentSeason(unwrapList(seasonsResponse.data).find((season) => season.is_current) || null)
+        setCurrentSeason(unwrapList(seasonsResponse.data).find((season) => season.status === 'active' || season.is_current) || null)
       })
       .catch(() => {
         if (active) setError('Unable to load schedule.')

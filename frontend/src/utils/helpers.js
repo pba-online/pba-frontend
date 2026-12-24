@@ -23,9 +23,12 @@ export function getSeasonDateRange(season) {
   const years = String(season?.season_year || '').match(/\d{4}/g) || []
   const firstYear = years[0]
   const lastYear = years[1] || firstYear
+  const conference = season?.conferences?.find((item) => item.status === 'active' && item.is_current)
+    || season?.conferences?.find((item) => item.sort_order === 1)
+    || season?.conference
   return {
-    start: season?.conference?.start_date || (firstYear ? `${firstYear}-01-01` : ''),
-    end: season?.conference?.end_date || (lastYear ? `${lastYear}-12-31` : ''),
+    start: conference?.start_date || (firstYear ? `${firstYear}-01-01` : ''),
+    end: conference?.end_date || (lastYear ? `${lastYear}-12-31` : ''),
   }
 }
 

@@ -1,34 +1,36 @@
 import { useEffect, useState } from 'react'
-import api from '../../api/client'
+import api, { getApiErrorMessage } from '../../api/client'
 import PageHeader from '../../components/PageHeader'
 import { unwrapList } from '../../utils/helpers'
 
-const emptyForm = { season_year: '', conference_id: '', is_current: false, start_date: '', end_date: '' }
+const CONFERENCE_NAMES = ['All-Filipino Cup', "Commissioner's Cup"]
+const emptyConferenceDates = () => CONFERENCE_NAMES.map(() => ({ start_date: '', end_date: '' }))
+const emptyForm = () => ({
+  season_name: '',
+  season_year: '',
+  conferences: emptyConferenceDates(),
+})
+
+function Status({ status }) {
+  return <span className={`season-status-pill ${status}`}>{status}</span>
+}
 
 export default function AdminSeasons() {
   const [seasons, setSeasons] = useState([])
-  const [conferences, setConferences] = useState([])
   const [form, setForm] = useState(emptyForm)
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
-  const [updatingSeasonId, setUpdatingSeasonId] = useState(null)
+  const [busyAction, setBusyAction] = useState('')
   const [error, setError] = useState('')
   const [success, setSuccess] = useState('')
-  const [editingSeason, setEditingSeason] = useState(null)
-  const [editForm, setEditForm] = useState(null)
-  const [savingEdit, setSavingEdit] = useState(false)
 
   async function load() {
-    setLoading(true)
+    setError('')
     try {
-      const [seasonsRes, confRes] = await Promise.all([
-        api.get('/seasons'),
-        api.get('/conferences'),
-      ])
-      setSeasons(unwrapList(seasonsRes.data))
-      setConferences(unwrapList(confRes.data))
-    } catch {
-      setError('Unable to load seasons')
+      const { data } = await api.get('/seasons')
+      setSeasons(unwrapList(data))
+    } catch (loadError) {
+      setError(getApiErrorMessage(loadError, 'Unable to load seasons'))
       setSeasons([])
     } finally {
       setLoading(false)
@@ -39,283 +41,231 @@ export default function AdminSeasons() {
     load()
   }, [])
 
-  async function handleSubmit(e) {
-    e.preventDefault()
+  function updateConferenceDate(index, field, value) {
+    setForm((current) => ({
+      ...current,
+      conferences: current.conferences.map((conference, conferenceIndex) => (
+        conferenceIndex === index
+          ? { ...conference, [field]: value }
+          : conference
+      )),
+    }))
+  }
+
+  async function handleSubmit(event) {
+    event.preventDefault()
     setSaving(true)
     setError('')
     setSuccess('')
     try {
-      const conference = conferences.find((item) => item.id === Number(form.conference_id))
-      await api.post('/seasons', {
-        ...form,
-        conference_id: form.conference_id ? Number(form.conference_id) : null,
-        conference_season: `${conference?.name || ''} ${form.season_year}`.trim(),
-      })
-      setForm(emptyForm)
-      setSuccess('Season added')
+      await api.post('/seasons', form)
+      setForm(emptyForm())
+      setSuccess('Season and both conferences added.')
       await load()
-    } catch (err) {
-      setError(err.response?.data?.message || 'Failed to add season')
+    } catch (requestError) {
+      setError(getApiErrorMessage(requestError, 'Failed to add season'))
     } finally {
       setSaving(false)
     }
   }
 
-  async function handleCurrentChange(season, isCurrent) {
-    setUpdatingSeasonId(season.id)
+  async function runAction(key, endpoint, successMessage, confirmMessage = '') {
+    if (confirmMessage && !window.confirm(confirmMessage)) return
+    setBusyAction(key)
     setError('')
     setSuccess('')
     try {
-      await api.put(`/seasons/${season.id}/current`, { is_current: isCurrent })
-      setSeasons((current) => current.map((item) => ({
-        ...item,
-        is_current: isCurrent ? item.id === season.id : item.id === season.id ? false : item.is_current,
-      })))
-      setSuccess(isCurrent ? 'Current season updated' : 'Current season cleared')
-    } catch (err) {
-      setError(err.response?.data?.message || 'Unable to update current season')
-    } finally {
-      setUpdatingSeasonId(null)
-    }
-  }
-
-  function selectConference(conferenceId, setter, previous) {
-    const conference = conferences.find((item) => item.id === Number(conferenceId))
-    setter({
-      ...previous,
-      conference_id: conferenceId,
-      start_date: conference?.start_date || '',
-      end_date: conference?.end_date || '',
-    })
-  }
-
-  function openSeasonEditor(season) {
-    setEditingSeason(season)
-    setEditForm({
-      season_year: season.season_year || '',
-      conference_id: String(season.conference_id || ''),
-      start_date: season.conference?.start_date || '',
-      end_date: season.conference?.end_date || '',
-    })
-    setError('')
-  }
-
-  async function handleSeasonUpdate(event) {
-    event.preventDefault()
-    if (!editingSeason || !editForm) return
-    const conference = conferences.find((item) => item.id === Number(editForm.conference_id))
-    setSavingEdit(true)
-    setError('')
-    setSuccess('')
-    try {
-      await api.put(`/seasons/${editingSeason.id}`, {
-        ...editForm,
-        conference_id: Number(editForm.conference_id),
-        conference_season: `${conference?.name || ''} ${editForm.season_year}`.trim(),
-      })
-      setEditingSeason(null)
-      setEditForm(null)
-      setSuccess('Season and conference dates updated.')
+      await api.post(endpoint)
+      setSuccess(successMessage)
       await load()
     } catch (requestError) {
-      setError(requestError.response?.data?.message || 'Unable to update season.')
+      setError(getApiErrorMessage(requestError, 'Unable to update season status'))
     } finally {
-      setSavingEdit(false)
+      setBusyAction('')
     }
   }
+
+  const hasActiveSeason = seasons.some((season) => season.status === 'active')
+  const showLoadError = !loading && seasons.length === 0 && Boolean(error)
 
   return (
     <div>
       <PageHeader title="Seasons" subtitle="Manage league seasons and conference type." />
-      {error ? <div className="error-banner">{error}</div> : null}
+      {error && !showLoadError ? <div className="error-banner">{error}</div> : null}
       {success ? <div className="success-banner">{success}</div> : null}
 
       <div className="panel" style={{ marginBottom: '1.25rem' }}>
         <h3 style={{ fontSize: '1.5rem', marginBottom: '1rem', color: 'var(--blue-dark)' }}>Add Season</h3>
         <form onSubmit={handleSubmit}>
-          <div className="filters-row">
-            <div className="form-field" style={{ flex: 1, minWidth: 160, marginBottom: 0 }}>
-              <label htmlFor="season-year">Season Year</label>
+          <div className="filters-row" style={{ alignItems: 'flex-end' }}>
+            <div className="form-field" style={{ flex: 1, minWidth: 180, marginBottom: 0 }}>
+              <label htmlFor="season-name">Season name</label>
+              <input
+                id="season-name"
+                placeholder="e.g. PBA Season"
+                value={form.season_name}
+                onChange={(event) => setForm({ ...form, season_name: event.target.value })}
+                required
+              />
+            </div>
+            <div className="form-field" style={{ flex: 1, minWidth: 180, marginBottom: 0 }}>
+              <label htmlFor="season-year">Season year</label>
               <input
                 id="season-year"
-                placeholder="e.g. 2024-2025"
+                placeholder="e.g. 2026-2027"
                 value={form.season_year}
-                onChange={(e) => setForm({ ...form, season_year: e.target.value })}
+                onChange={(event) => setForm({ ...form, season_year: event.target.value })}
                 required
               />
-            </div>
-            <div className="form-field" style={{ minWidth: 200, marginBottom: 0 }}>
-              <label htmlFor="conference-type">Conference</label>
-              <select
-                id="conference-type"
-                value={form.conference_id}
-                onChange={(e) => selectConference(e.target.value, setForm, form)}
-                required
-              >
-                <option value="">Select</option>
-                {conferences.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.name}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div className="form-field" style={{ minWidth: 170, marginBottom: 0 }}>
-              <label htmlFor="conference-start-date">Conference start</label>
-              <input
-                id="conference-start-date"
-                type="date"
-                value={form.start_date}
-                onChange={(e) => setForm({ ...form, start_date: e.target.value })}
-              />
-            </div>
-            <div className="form-field" style={{ minWidth: 170, marginBottom: 0 }}>
-              <label htmlFor="conference-end-date">Conference end</label>
-              <input
-                id="conference-end-date"
-                type="date"
-                min={form.start_date || undefined}
-                value={form.end_date}
-                onChange={(e) => setForm({ ...form, end_date: e.target.value })}
-              />
-            </div>
-            <div className="form-field" style={{ marginBottom: 0, display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-              <input
-                id="is-current"
-                type="checkbox"
-                checked={form.is_current}
-                onChange={(e) => setForm({ ...form, is_current: e.target.checked })}
-              />
-              <label htmlFor="is-current" style={{ marginBottom: 0 }}>Current season</label>
             </div>
             <button type="submit" className="btn btn-primary" disabled={saving}>
               {saving ? 'Saving…' : 'Add season'}
             </button>
           </div>
+
+          <div className="season-date-grid">
+            {CONFERENCE_NAMES.map((name, index) => (
+              <fieldset className="season-date-fieldset" key={name}>
+                <legend>{name}</legend>
+                <div className="season-date-inputs">
+                  <label>
+                    Start date
+                    <input
+                      type="date"
+                      value={form.conferences[index].start_date}
+                      onChange={(event) => updateConferenceDate(index, 'start_date', event.target.value)}
+                    />
+                  </label>
+                  <label>
+                    End date
+                    <input
+                      type="date"
+                      min={form.conferences[index].start_date || undefined}
+                      value={form.conferences[index].end_date}
+                      onChange={(event) => updateConferenceDate(index, 'end_date', event.target.value)}
+                    />
+                  </label>
+                </div>
+              </fieldset>
+            ))}
+          </div>
         </form>
       </div>
 
-      <div className="panel">
-        {loading ? (
-          <div className="loading">Loading…</div>
-        ) : seasons.length === 0 ? (
-          <div className="empty-state">No data</div>
-        ) : (
-          <div className="table-wrap">
-            <table className="data-table">
-              <thead>
-                <tr>
-                  <th>Conference season</th>
-                  <th>Season year</th>
-                  <th>Conference</th>
-                  <th>Start date</th>
-                  <th>End date</th>
-                  <th>Current</th>
-                  <th>Actions</th>
-                </tr>
-              </thead>
-              <tbody>
-                {seasons.map((s) => (
-                  <tr key={s.id}>
-                    <td>{s.conference_season}</td>
-                    <td>{s.season_year}</td>
-                    <td>{conferences.find((conference) => conference.id === s.conference_id)?.name || '—'}</td>
-                    <td>{s.conference?.start_date || '—'}</td>
-                    <td>{s.conference?.end_date || '—'}</td>
-                    <td>
-                      <input
-                        type="checkbox"
-                        aria-label={`Set ${s.conference_season || s.season_year} as current season`}
-                        checked={Boolean(s.is_current)}
-                        disabled={updatingSeasonId !== null}
-                        onChange={(event) => handleCurrentChange(s, event.target.checked)}
-                      />
-                    </td>
-                    <td>
-                      <button type="button" className="btn btn-ghost btn-sm" onClick={() => openSeasonEditor(s)}>
-                        Edit
+      {loading ? (
+        <div className="panel"><div className="loading">Loading…</div></div>
+      ) : showLoadError ? (
+        <div className="panel"><div className="error-banner" role="alert">{error}</div></div>
+      ) : seasons.length === 0 ? (
+        <div className="panel"><div className="empty-state">No seasons found</div></div>
+      ) : (
+        <div className="season-list">
+          {seasons.map((season) => {
+            const conferences = [...(season.conferences || [])]
+              .sort((a, b) => a.sort_order - b.sort_order)
+            const canEndSeason = conferences.length === 2
+              && conferences.every((conference) => conference.status === 'ended')
+
+            return (
+              <section className="panel season-card" key={season.id}>
+                <div className="season-card-heading">
+                  <div>
+                    <h2>{season.season_name} <span>{season.season_year}</span></h2>
+                    <Status status={season.status} />
+                  </div>
+                  <div className="season-actions">
+                    {season.status === 'upcoming' ? (
+                      <button
+                        type="button"
+                        className="btn btn-primary btn-sm"
+                        disabled={busyAction !== '' || hasActiveSeason}
+                        onClick={() => runAction(
+                          `season-start-${season.id}`,
+                          `/seasons/${season.id}/start`,
+                          'Season started.',
+                        )}
+                      >
+                        {busyAction === `season-start-${season.id}` ? 'Starting…' : 'Start season'}
                       </button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </div>
-      {editingSeason && editForm ? (
-        <div
-          className="modal-backdrop"
-          onClick={(event) => {
-            if (event.target === event.currentTarget && !savingEdit) {
-              setEditingSeason(null)
-              setEditForm(null)
-            }
-          }}
-          role="presentation"
-        >
-          <section
-            className="team-editor-modal panel"
-            role="dialog"
-            aria-modal="true"
-            aria-label={`Edit ${editingSeason.season_year}`}
-            onClick={(event) => event.stopPropagation()}
-          >
-            <h2>Edit Season</h2>
-            {error ? <div className="error-banner">{error}</div> : null}
-            <form onSubmit={handleSeasonUpdate}>
-              <div className="team-editor-grid">
-                <label>
-                  Season year
-                  <input
-                    value={editForm.season_year}
-                    onChange={(event) => setEditForm({ ...editForm, season_year: event.target.value })}
-                    maxLength="20"
-                    required
-                  />
-                </label>
-                <label>
-                  Conference
-                  <select
-                    value={editForm.conference_id}
-                    onChange={(event) => selectConference(event.target.value, setEditForm, editForm)}
-                    required
-                  >
-                    <option value="">Select</option>
-                    {conferences.map((conference) => (
-                      <option key={conference.id} value={conference.id}>{conference.name}</option>
-                    ))}
-                  </select>
-                </label>
-                <label>
-                  Conference start
-                  <input
-                    type="date"
-                    value={editForm.start_date}
-                    onChange={(event) => setEditForm({ ...editForm, start_date: event.target.value })}
-                  />
-                </label>
-                <label>
-                  Conference end
-                  <input
-                    type="date"
-                    min={editForm.start_date || undefined}
-                    value={editForm.end_date}
-                    onChange={(event) => setEditForm({ ...editForm, end_date: event.target.value })}
-                  />
-                </label>
-              </div>
-              <p className="muted">Conference dates are shared by every season linked to this conference.</p>
-              <div className="modal-actions">
-                <button type="button" className="btn btn-ghost" onClick={() => { setEditingSeason(null); setEditForm(null) }} disabled={savingEdit}>Cancel</button>
-                <button type="submit" className="btn btn-primary" disabled={savingEdit}>
-                  {savingEdit ? 'Saving…' : 'Save changes'}
-                </button>
-              </div>
-            </form>
-          </section>
+                    ) : null}
+                    {season.status === 'active' ? (
+                      <button
+                        type="button"
+                        className="btn btn-ghost btn-sm"
+                        disabled={busyAction !== '' || !canEndSeason}
+                        title={!canEndSeason ? 'End both conferences first.' : undefined}
+                        onClick={() => runAction(
+                          `season-end-${season.id}`,
+                          `/seasons/${season.id}/end`,
+                          'Season ended. The closing rosters and coaches were copied to the next season.',
+                          `End ${season.season_name} ${season.season_year}? This copies the second conference rosters and coaches into the first conference of the next season.`,
+                        )}
+                      >
+                        {busyAction === `season-end-${season.id}` ? 'Ending…' : 'End season'}
+                      </button>
+                    ) : null}
+                  </div>
+                </div>
+
+                <div className="season-conference-list">
+                  {conferences.map((conference) => {
+                    const firstConference = conferences.find((item) => item.sort_order === 1)
+                    const canStart = season.status === 'active'
+                      && conference.status === 'upcoming'
+                      && (conference.sort_order === 1 || firstConference?.status === 'ended')
+                    return (
+                      <div className="season-conference-row" key={conference.id}>
+                        <div className="season-conference-info">
+                          <h3>{conference.name}</h3>
+                          <Status status={conference.status} />
+                          <dl>
+                            <div><dt>Start</dt><dd>{conference.start_date || '—'}</dd></div>
+                            <div><dt>End</dt><dd>{conference.end_date || '—'}</dd></div>
+                          </dl>
+                        </div>
+                        <div className="season-actions">
+                          {conference.status !== 'ended' ? (
+                            <button
+                              type="button"
+                              className="btn btn-primary btn-sm"
+                              disabled={!canStart || busyAction !== ''}
+                              title={!canStart ? 'Start the season first, and end any active conference.' : undefined}
+                              onClick={() => runAction(
+                                `conference-start-${conference.id}`,
+                                `/conferences/${conference.id}/start`,
+                                `${conference.name} started.`,
+                              )}
+                            >
+                              {busyAction === `conference-start-${conference.id}` ? 'Starting…' : 'Start'}
+                            </button>
+                          ) : null}
+                          {conference.status === 'active' ? (
+                            <button
+                              type="button"
+                              className="btn btn-ghost btn-sm"
+                              disabled={busyAction !== ''}
+                              onClick={() => runAction(
+                                `conference-end-${conference.id}`,
+                                `/conferences/${conference.id}/end`,
+                                `${conference.name} ended.`,
+                                conference.sort_order === 1
+                                  ? `End ${conference.name}? Active rosters and coaches will be copied to ${CONFERENCE_NAMES[1]} in this season.`
+                                  : `End ${conference.name}? This marks the conference as ended; roster and coach copying happens when the season ends.`,
+                              )}
+                            >
+                              {busyAction === `conference-end-${conference.id}` ? 'Ending…' : 'End'}
+                            </button>
+                          ) : null}
+                        </div>
+                      </div>
+                    )
+                  })}
+                </div>
+              </section>
+            )
+          })}
         </div>
-      ) : null}
+      )}
     </div>
   )
 }

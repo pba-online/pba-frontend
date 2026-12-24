@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { useLocation } from 'react-router-dom'
 import api from '../../api/client'
 import PageHeader from '../../components/PageHeader'
-import ConferenceFilter from '../../components/ConferenceFilter'
+import SeasonFilter from '../../components/SeasonFilter'
 import { unwrapList } from '../../utils/helpers'
 
 const FINAL_STATUSES = ['approved', 'declined', 'rejected_by_admin']
@@ -111,7 +111,7 @@ export default function TransactionsPage({
   teamReviewTeamId = null,
 }) {
   const location = useLocation()
-  const [conferenceId, setConferenceId] = useState('')
+  const [seasonId, setSeasonId] = useState('')
   const [rows, setRows] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
@@ -128,8 +128,7 @@ export default function TransactionsPage({
   useEffect(() => {
     setLoading(true)
     setError('')
-    const params = {}
-    if (conferenceId) params.conference_id = conferenceId
+    const params = seasonId ? { season_id: seasonId } : {}
     api
       .get('/transactions', { params })
       .then((response) => setRows(unwrapList(response.data)))
@@ -138,7 +137,7 @@ export default function TransactionsPage({
         setRows([])
       })
       .finally(() => setLoading(false))
-  }, [conferenceId])
+  }, [seasonId])
 
   useEffect(() => {
     if (!isAdmin) return
@@ -212,7 +211,7 @@ export default function TransactionsPage({
       }
       setPendingTrades((current) => current.filter((item) => item.id !== trade.id))
       if (decision === 'approve') {
-        const params = conferenceId ? { conference_id: conferenceId } : {}
+        const params = seasonId ? { season_id: seasonId } : {}
         try {
           const response = await api.get('/transactions', { params })
           setRows(unwrapList(response.data))
@@ -374,7 +373,7 @@ export default function TransactionsPage({
         </section>
       ) : null}
       <div className="filters-row">
-        <ConferenceFilter value={conferenceId} onChange={setConferenceId} />
+        <SeasonFilter value={seasonId} onChange={setSeasonId} />
       </div>
       <div className="panel">
         {loading ? <div className="loading">Loading…</div> : rows.length === 0 ? (

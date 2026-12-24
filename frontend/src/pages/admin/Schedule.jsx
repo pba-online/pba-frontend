@@ -103,7 +103,7 @@ export default function AdminSchedule() {
         api.get('/seasons'),
       ])
       const loadedTeams = unwrapList(teamsResponse.data)
-      const loadedSeason = unwrapList(seasonsResponse.data).find((season) => season.is_current) || null
+      const loadedSeason = unwrapList(seasonsResponse.data).find((season) => season.status === 'active' || season.is_current) || null
       setGames(unwrapList(gamesResponse.data))
       setTeams(loadedTeams)
       setCurrentSeason(loadedSeason)
@@ -208,7 +208,11 @@ export default function AdminSchedule() {
         venue_id: game.venue_id,
         game_date: game.game_date,
       }))
-      await api.post('/games/confirm', { season_id: preview.season_id, games: gamesToSave })
+      await api.post('/games/confirm', {
+        season_id: preview.season_id,
+        season_conference_id: preview.season_conference_id,
+        games: gamesToSave,
+      })
       setPreview(null)
       setShowSetup(false)
       setSuccess('Schedule confirmed and published.')

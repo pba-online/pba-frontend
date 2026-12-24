@@ -23,7 +23,7 @@ export default function StandingsPage({ title = 'Standings' }) {
   const isAdmin = checkIsAdmin()
 
   const [seasonId, setSeasonId] = useState('')
-  const [seasonInfo, setSeasonInfo] = useState(null) // { id, season_year, conference_season } from /standings response
+  const [seasonInfo, setSeasonInfo] = useState(null)
   const [groups, setGroups] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
@@ -40,8 +40,7 @@ export default function StandingsPage({ title = 'Standings' }) {
       .get('/standings', { params })
       .then((res) => {
         setGroups(sortDivisions(unwrapList(res.data)))
-        // The backend joins standings.season_id -> seasons.id and returns
-        // the conference_season here, tied to the season actually queried.
+        // The backend returns the conference-scoped season resolved for this view.
         setSeasonInfo(res.data?.season ?? null)
       })
       .catch(() => {
@@ -64,6 +63,7 @@ export default function StandingsPage({ title = 'Standings' }) {
     setDraft({
       team_id: row.team_id,
       season_id: row.season_id,
+      season_conference_id: row.season_conference_id,
       wins: row.wins,
       losses: row.losses,
     })
@@ -102,7 +102,9 @@ export default function StandingsPage({ title = 'Standings' }) {
   const hasAnyRows = groups.some((g) => g.standings?.length > 0)
 
   // Label shown in the header — e.g. "All-Filipino Cup 2014-2015"
-  const conferenceLabel = seasonInfo?.conference_season || null
+  const conferenceLabel = seasonInfo?.season_conference_name
+    ? `${seasonInfo.season_conference_name} ${seasonInfo.season_year}`
+    : null
 
   return (
     <div>

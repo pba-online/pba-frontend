@@ -42,8 +42,10 @@ export default function AdminLeagueHistory() {
               <tbody>
                 {rows.map((r) => (
                   <tr key={r.id || `${r.season_id}-${r.conference_id}`}>
-                    <td>{r.season?.name || r.season_name || r.year || '—'}</td>
-                    <td>{r.conference?.name || r.conference_name || '—'}</td>
+                    <td>{[r.season_name || r.season?.season_name, r.year || r.season?.season_year].filter(Boolean).join(' ') || '—'}</td>
+                    <td>
+                      {[r.season_conference_name, r.division_name ? `${r.division_name} Division` : ''].filter(Boolean).join(' · ') || '—'}
+                    </td>
                     <td>{r.champion?.name || r.champion_name || r.team?.name || '—'}</td>
                     <td>{r.finals_mvp?.name || r.finals_mvp_name || r.mvp || '—'}</td>
                   </tr>
