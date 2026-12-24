@@ -68,6 +68,7 @@ export default function PlayerCardModal({
     try {
       const { data } = await api.put(`/players/${player.id}`, {
         season_id: Number(seasonId),
+        season_conference_id: Number(player.season_conference_id),
         birth_date: details.birth_date || null,
         height_inches: heightInches,
         weight_lbs: details.weight_lbs === '' ? null : Number(details.weight_lbs),

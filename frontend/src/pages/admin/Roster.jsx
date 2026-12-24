@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react'
 import api from '../../api/client'
 import PageHeader from '../../components/PageHeader'
-import SeasonFilter from '../../components/SeasonFilter'
 import PlayerCardModal from '../../components/PlayerCardModal'
 import GradeBadge from '../../components/GradeBadge'
 import { formatMoney, getRatingValue, unwrapList } from '../../utils/helpers'
@@ -19,31 +18,59 @@ export default function AdminRoster() {
   const [mode, setMode] = useState('players')
   const [teams, setTeams] = useState([])
   const [teamId, setTeamId] = useState('')
-  const [seasonId, setSeasonId] = useState('')
+  const [assignmentContext, setAssignmentContext] = useState(null)
   const [rows, setRows] = useState([])
   const [loading, setLoading] = useState(false)
   const [selected, setSelected] = useState(null)
   const [error, setError] = useState('')
+  const [success, setSuccess] = useState('')
+  const [availablePeople, setAvailablePeople] = useState([])
+  const [assignment, setAssignment] = useState({
+    person_id: '',
+    team_id: '',
+    jersey_number: '',
+    role: '',
+  })
+  const [savingAssignment, setSavingAssignment] = useState(false)
+  const [refreshKey, setRefreshKey] = useState(0)
   const [editingCoachId, setEditingCoachId] = useState(null)
   const [coachGradeDraft, setCoachGradeDraft] = useState(null)
   const [savingCoachGrades, setSavingCoachGrades] = useState(false)
+  const seasonId = assignmentContext?.season?.id || ''
 
   useEffect(() => {
-    api
-      .get('/teams')
-      .then((res) => setTeams(unwrapList(res.data)))
-      .catch(() => setTeams([]))
+    async function loadContext() {
+      try {
+        const [contextResponse, teamsResponse] = await Promise.all([
+          api.get('/rosters/assignment-context'),
+          api.get('/teams'),
+        ])
+        setAssignmentContext(contextResponse.data)
+        setTeams(unwrapList(teamsResponse.data))
+        if (!contextResponse.data?.season_conference) {
+          setError('No conference is current. Start a conference before assigning a player or coach.')
+        }
+      } catch (err) {
+        setError(err.response?.data?.message || 'Unable to load current season and conference')
+      }
+    }
+
+    loadContext()
   }, [])
 
   useEffect(() => {
     async function load() {
+      if (!assignmentContext?.season_conference?.id) {
+        setRows([])
+        return
+      }
+
       setLoading(true)
       setError('')
       try {
         if (mode === 'players') {
           const params = {}
           if (teamId) params.team_id = teamId
-          if (seasonId) params.season_id = seasonId
           const res = await api.get('/rosters', { params })
           setRows(unwrapList(res.data))
         } else {
@@ -60,7 +87,70 @@ export default function AdminRoster() {
       }
     }
     load()
-  }, [mode, teamId, seasonId])
+  }, [mode, teamId, assignmentContext, refreshKey])
+
+  useEffect(() => {
+    async function loadAvailablePeople() {
+      if (!assignmentContext?.season_conference?.id) {
+        setAvailablePeople([])
+        return
+      }
+      try {
+        const response = await api.get(
+          mode === 'players' ? '/free-agents/players' : '/free-agents/coaches'
+        )
+        setAvailablePeople(unwrapList(response.data))
+      } catch (err) {
+        setAvailablePeople([])
+        setError(err.response?.data?.message || 'Unable to load available players or coaches')
+      }
+    }
+
+    loadAvailablePeople()
+  }, [mode, assignmentContext, refreshKey])
+
+  function changeMode(nextMode) {
+    setMode(nextMode)
+    setAssignment({ person_id: '', team_id: '', jersey_number: '', role: '' })
+  }
+
+  async function assignToTeam(event) {
+    event.preventDefault()
+    if (!assignmentContext?.season_conference?.id) {
+      setError('No conference is current. Start a conference before assigning a player or coach.')
+      return
+    }
+
+    setSavingAssignment(true)
+    setError('')
+    setSuccess('')
+    try {
+      const isPlayer = mode === 'players'
+      const payload = {
+        team_id: Number(assignment.team_id),
+        [isPlayer ? 'player_id' : 'coach_id']: Number(assignment.person_id),
+      }
+      if (isPlayer && assignment.jersey_number !== '') {
+        payload.jersey_number = Number(assignment.jersey_number)
+      }
+      if (!isPlayer && assignment.role.trim()) {
+        payload.role = assignment.role.trim()
+      }
+
+      await api.post(isPlayer ? '/rosters/players' : '/coaches/staff', payload)
+      setSuccess(`${isPlayer ? 'Player' : 'Coach'} assigned to team.`)
+      setAssignment({ person_id: '', team_id: '', jersey_number: '', role: '' })
+      setRefreshKey((current) => current + 1)
+    } catch (err) {
+      setError(
+        Object.values(err.response?.data?.errors || {})[0]?.[0]
+        || err.response?.data?.message
+        || 'Unable to assign player or coach'
+      )
+    } finally {
+      setSavingAssignment(false)
+    }
+  }
 
   function editCoachGrades(coach) {
     if (editingCoachId === coach.id) {
@@ -109,14 +199,94 @@ export default function AdminRoster() {
     <div>
       <PageHeader title="Roster" subtitle="Players and coaches with age, contracts, and ratings." />
       {error ? <div className="error-banner">{error}</div> : null}
+      {success ? <div className="success-banner">{success}</div> : null}
 
       <div className="toggle-group">
-        <button type="button" className={mode === 'players' ? 'active' : ''} onClick={() => setMode('players')}>
+        <button type="button" className={mode === 'players' ? 'active' : ''} onClick={() => changeMode('players')}>
           Players
         </button>
-        <button type="button" className={mode === 'coaches' ? 'active' : ''} onClick={() => setMode('coaches')}>
+        <button type="button" className={mode === 'coaches' ? 'active' : ''} onClick={() => changeMode('coaches')}>
           Coaches
         </button>
+      </div>
+
+      <div className="panel" style={{ marginBottom: '1.25rem' }}>
+        <h3 style={{ fontSize: '1.2rem', marginBottom: '0.5rem', color: 'var(--blue-dark)' }}>
+          Assign {mode === 'players' ? 'player' : 'coach'} to a team
+        </h3>
+        <p style={{ margin: '0 0 1rem', color: '#64748b' }}>
+          Current association: {assignmentContext?.season
+            ? `${assignmentContext.season.name} ${assignmentContext.season.year} · ${assignmentContext.season_conference?.name}`
+            : 'No current season-conference'}
+        </p>
+        <form className="filters-row" onSubmit={assignToTeam}>
+          <div className="form-field" style={{ flex: 1, minWidth: 200, marginBottom: 0 }}>
+            <label htmlFor="assignment-person">{mode === 'players' ? 'Available player' : 'Available coach'}</label>
+            <select
+              id="assignment-person"
+              value={assignment.person_id}
+              onChange={(event) => setAssignment({ ...assignment, person_id: event.target.value })}
+              required
+              disabled={!assignmentContext?.season_conference?.id}
+            >
+              <option value="">Select</option>
+              {availablePeople.map((person) => (
+                <option key={person.id} value={person.id}>
+                  {person.name || `${person.first_name || ''} ${person.last_name || ''}`.trim()}
+                  {mode === 'players' && person.position ? ` · ${person.position}` : ''}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="form-field" style={{ flex: 1, minWidth: 200, marginBottom: 0 }}>
+            <label htmlFor="assignment-team">Team</label>
+            <select
+              id="assignment-team"
+              value={assignment.team_id}
+              onChange={(event) => setAssignment({ ...assignment, team_id: event.target.value })}
+              required
+              disabled={!assignmentContext?.season_conference?.id}
+            >
+              <option value="">Select</option>
+              {teams.map((team) => <option key={team.id} value={team.id}>{team.name}</option>)}
+            </select>
+          </div>
+          {mode === 'players' ? (
+            <div className="form-field" style={{ width: 140, marginBottom: 0 }}>
+              <label htmlFor="assignment-jersey">Jersey number</label>
+              <input
+                id="assignment-jersey"
+                type="number"
+                min="0"
+                max="99"
+                value={assignment.jersey_number}
+                onChange={(event) => setAssignment({ ...assignment, jersey_number: event.target.value })}
+                disabled={!assignmentContext?.season_conference?.id}
+              />
+            </div>
+          ) : (
+            <div className="form-field" style={{ flex: 1, minWidth: 160, marginBottom: 0 }}>
+              <label htmlFor="assignment-role">Role</label>
+              <input
+                id="assignment-role"
+                value={assignment.role}
+                onChange={(event) => setAssignment({ ...assignment, role: event.target.value })}
+                placeholder="Use coach's default role"
+                disabled={!assignmentContext?.season_conference?.id}
+              />
+            </div>
+          )}
+          <button
+            type="submit"
+            className="btn btn-primary"
+            disabled={savingAssignment || !assignmentContext?.season_conference?.id || !availablePeople.length}
+          >
+            {savingAssignment ? 'Saving…' : 'Assign'}
+          </button>
+        </form>
+        {assignmentContext?.season_conference?.id && !availablePeople.length ? (
+          <div className="empty-state">No available {mode === 'players' ? 'players' : 'coaches'} to assign.</div>
+        ) : null}
       </div>
 
       <div className="filters-row">
@@ -136,7 +306,6 @@ export default function AdminRoster() {
             ))}
           </select>
         </div>
-        {mode === 'players' ? <SeasonFilter value={seasonId} onChange={setSeasonId} /> : null}
       </div>
 
       <div className="panel">

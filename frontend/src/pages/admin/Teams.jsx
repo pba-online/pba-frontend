@@ -37,7 +37,7 @@ export default function AdminTeams() {
   async function load() {
     setLoading(true)
     try {
-      const teamsRes = await api.get('/teams')
+      const teamsRes = await api.get('/teams', { params: { current_roster_only: true } })
       setTeams(unwrapList(teamsRes.data))
       setError(Object.values(teamsRes.data?.errors || {})[0] || '')
     } catch (error) {
@@ -95,7 +95,7 @@ export default function AdminTeams() {
           flexWrap: 'wrap',
         }}
       >
-        <PageHeader title="Teams" subtitle="Add and review league franchises." />
+        <PageHeader title="Teams" subtitle="Franchises with roster assignments in the current season-conference." />
         <button type="button" className="btn btn-primary" onClick={openAddModal} style={{ marginTop: '0.25rem' }}>
           + Add Team
         </button>
@@ -108,7 +108,7 @@ export default function AdminTeams() {
         {loading ? (
           <div className="loading">Loading…</div>
         ) : teams.length === 0 ? (
-          <div className="empty-state">No data</div>
+          <div className="empty-state">No teams have roster assignments in the current season-conference.</div>
         ) : (
           groupByDivision(teams).map(([divisionName, divisionTeams]) => (
             <div key={divisionName} style={{ marginBottom: '2rem' }}>
