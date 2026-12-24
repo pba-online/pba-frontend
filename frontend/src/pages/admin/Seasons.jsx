@@ -69,7 +69,7 @@ export default function AdminSeasons() {
     setError('')
     setSuccess('')
     try {
-      await api.put(`/conferences/${conference.id}/dates`, {
+      await api.put(`/season-conferences/${conference.id}/dates`, {
         start_date: conferenceDateDraft.start_date || null,
         end_date: conferenceDateDraft.end_date || null,
       })
@@ -328,7 +328,7 @@ export default function AdminSeasons() {
                               title={!canStart ? 'Start the season first, and end any active conference.' : undefined}
                               onClick={() => runAction(
                                 `conference-start-${conference.id}`,
-                                `/conferences/${conference.id}/start`,
+                                `/season-conferences/${conference.id}/start`,
                                 `${conference.name} started.`,
                               )}
                             >
@@ -342,7 +342,7 @@ export default function AdminSeasons() {
                               disabled={busyAction !== '' || editingConferenceId !== null}
                               onClick={() => runAction(
                                 `conference-end-${conference.id}`,
-                                `/conferences/${conference.id}/end`,
+                                `/season-conferences/${conference.id}/end`,
                                 `${conference.name} ended.`,
                                 conference.sort_order === 1
                                   ? `End ${conference.name}? Active rosters and coaches will be copied to ${CONFERENCE_NAMES[1]} in this season.`
