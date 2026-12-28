@@ -380,20 +380,98 @@
   border-radius: 6px;
 }
 
-.player-details-fields option {
-  color: #111827;
-  background-color: #fff;
+.player-types-selector {
+  display: grid;
+  gap: 0.35rem;
+  min-width: 0;
 }
 
-.player-details-fields select[multiple] {
-  min-height: 8.5rem;
-  color: #111827;
-  background: #fff;
+.player-types-label {
+  color: rgba(255, 255, 255, 0.82);
+  font-size: 0.82rem;
 }
 
-.player-details-fields select[multiple] option:checked {
-  color: #fff;
-  background-color: var(--blue);
+.player-type-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  margin-bottom: 0.15rem;
+}
+
+.player-type-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-height: 1.75rem;
+  padding: 0.25rem 0.45rem 0.25rem 0.55rem;
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  border-radius: 999px;
+  background: rgba(56, 189, 248, 0.18);
+  color: white;
+  cursor: pointer;
+  font-size: 0.75rem;
+}
+
+.player-type-chip-remove {
+  display: inline-grid;
+  place-items: center;
+  width: 1.1rem;
+  height: 1.1rem;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.25);
+  font-size: 0.9rem;
+  line-height: 1;
+}
+
+.player-types-list {
+  max-height: 8.5rem;
+  overflow-y: auto;
+  overflow-x: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  border-radius: 6px;
+  background: rgba(0, 0, 0, 0.3);
+  scroll-behavior: auto;
+}
+
+.player-type-option {
+  width: 100%;
+  min-height: 2rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.35rem 0.65rem;
+  border: none;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  background: transparent;
+  color: white;
+  text-align: left;
+  cursor: pointer;
+  font: inherit;
+}
+
+.player-type-option:last-child {
+  border-bottom: none;
+}
+
+.player-type-option.selected {
+  background: var(--blue);
+  color: white;
+}
+
+.player-type-option:disabled {
+  color: rgba(255, 255, 255, 0.38);
+  cursor: not-allowed;
+}
+
+.player-type-check {
+  flex: 0 0 auto;
+  font-weight: 700;
+}
+
+.player-types-counter {
+  color: rgba(255, 255, 255, 0.72);
+  font-size: 0.75rem;
 }
 
 .player-details-error {

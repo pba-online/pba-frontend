@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import api from '../api/client'
 import {
   RATING_KEYS,
@@ -31,6 +31,7 @@ export default function PlayerCardModal({
   const [success, setSuccess] = useState('')
   const [targetOverall, setTargetOverall] = useState(() => getPlayerRatings(player).overall)
   const [autoPreview, setAutoPreview] = useState(null)
+  const playerTypesListRef = useRef(null)
 
   if (!player) return null
 
@@ -91,6 +92,27 @@ export default function PlayerCardModal({
     setDetails(savedDetails)
     setDetailsEditing(false)
     setDetailsError('')
+  }
+
+  function setPlayerTypes(nextPlayerTypes) {
+    const scrollTop = playerTypesListRef.current?.scrollTop || 0
+    setDetails((current) => ({ ...current, player_types: nextPlayerTypes.slice(0, 6) }))
+    requestAnimationFrame(() => {
+      if (playerTypesListRef.current) {
+        playerTypesListRef.current.scrollTop = scrollTop
+      }
+    })
+  }
+
+  function togglePlayerType(type) {
+    const isSelected = details.player_types.includes(type)
+    if (isSelected) {
+      setPlayerTypes(details.player_types.filter((selectedType) => selectedType !== type))
+      return
+    }
+    if (details.player_types.length < 6) {
+      setPlayerTypes([...details.player_types, type])
+    }
   }
 
   async function handleSave(ratingsToSave = ratings) {
@@ -223,30 +245,54 @@ export default function PlayerCardModal({
                 Jersey number
                 <input type="number" min="0" max="99" value={details.jersey_number} onChange={(event) => setDetails({ ...details, jersey_number: event.target.value })} />
               </label>
-              <label>
-                Player types (up to 6)
-                <select
-                  multiple
-                  value={details.player_types}
-                  onChange={(event) => {
-                    const selectedTypes = Array.from(event.target.selectedOptions, (option) => option.value)
-                    if (selectedTypes.length <= 6) {
-                      setDetails({ ...details, player_types: selectedTypes })
-                    }
-                  }}
+              <div className="player-types-selector">
+                <div className="player-types-label">Player types (up to 6)</div>
+                {details.player_types.length ? (
+                  <div className="player-type-chips" aria-label="Selected player types">
+                    {details.player_types.map((type) => (
+                      <button
+                        type="button"
+                        className="player-type-chip"
+                        key={type}
+                        onClick={() => togglePlayerType(type)}
+                        aria-label={`Remove ${type}`}
+                      >
+                        <span>{type}</span>
+                        <span aria-hidden="true" className="player-type-chip-remove">×</span>
+                      </button>
+                    ))}
+                  </div>
+                ) : null}
+                <div
+                  ref={playerTypesListRef}
+                  className="player-types-list"
+                  role="group"
+                  aria-label="Player types"
                 >
-                  {PLAYER_TYPES.map((type) => (
-                    <option
-                      key={type}
-                      value={type}
-                      disabled={details.player_types.length >= 6 && !details.player_types.includes(type)}
-                    >
-                      {type}
-                    </option>
-                  ))}
-                </select>
-                <small>{details.player_types.length}/6 selected. Use Ctrl/Cmd to select multiple types.</small>
-              </label>
+                  {PLAYER_TYPES.map((type) => {
+                    const isSelected = details.player_types.includes(type)
+                    const isDisabled = details.player_types.length >= 6 && !isSelected
+                    return (
+                      <button
+                        type="button"
+                        className={`player-type-option${isSelected ? ' selected' : ''}`}
+                        key={type}
+                        onClick={() => togglePlayerType(type)}
+                        disabled={isDisabled}
+                        aria-pressed={isSelected}
+                      >
+                        <span>{type}</span>
+                        {isSelected ? <span className="player-type-check" aria-label="Selected">✓</span> : null}
+                      </button>
+                    )
+                  })}
+                </div>
+                <small className="player-types-counter">
+                  {details.player_types.length === 6
+                    ? '6/6 selected. Remove one to add another.'
+                    : `${details.player_types.length}/6 selected.`}
+                </small>
+              </div>
             </div>
             <div className="player-details-actions">
               <button type="button" className="btn btn-ghost btn-sm" onClick={cancelDetailsEdit} disabled={detailsSaving}>Cancel</button>
