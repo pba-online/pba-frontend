@@ -352,7 +352,7 @@ export default function PlayerCardModal({
                   <input
                     type="number"
                     min="0"
-                    max="100"
+                    max="95"
                     value={targetOverall}
                     onChange={(event) => setTargetOverall(Number(event.target.value))}
                   />

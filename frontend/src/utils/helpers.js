@@ -171,17 +171,17 @@ export function generateAutoAttributes(position, playerTypes, targetOverall) {
   })
 
   const profileAverage = attributes.reduce((sum, key) => sum + profile[key], 0) / attributes.length
-  const target = Math.max(0, Math.min(100, Math.round(Number(targetOverall) || 0)))
+  const target = Math.max(0, Math.min(95, Math.round(Number(targetOverall) || 0)))
   const values = Object.fromEntries(attributes.map((key) => [
     key,
-    Math.max(0, Math.min(100, Math.round(target + profile[key] - profileAverage))),
+    Math.max(0, Math.min(95, Math.round(target + profile[key] - profileAverage))),
   ]))
   let remainder = target * attributes.length -
     attributes.reduce((sum, key) => sum + values[key], 0)
   while (remainder !== 0) {
     for (const key of attributes) {
       if (remainder === 0) break
-      if (remainder > 0 && values[key] < 100) {
+      if (remainder > 0 && values[key] < 95) {
         values[key]++
         remainder--
       } else if (remainder < 0 && values[key] > 0) {
@@ -191,7 +191,10 @@ export function generateAutoAttributes(position, playerTypes, targetOverall) {
     }
   }
 
-  return { ...values, overall: target }
+  const overall = Math.round(
+    attributes.reduce((sum, key) => sum + values[key], 0) / attributes.length
+  )
+  return { ...values, overall }
 }
 
 export function getRatingValue(player, key) {
